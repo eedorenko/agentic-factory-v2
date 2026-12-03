@@ -4,8 +4,8 @@ issue: #598
 branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics (origin head 3d7c8a90 = fallback #618 merged, contains YAML refactor cff7751c)
 pr: #608 (title "[Executor #598] ..." so the push tool accepts it)
 phase: verification / maintainer-feedback refactor delivered
-checkpoint: Run 27 (trigger: reviewer comment on fallback #619, superseded). Spec v0.2.0 (7b70f965) sits in fallback PR #620 (base = #608 branch b17fc4a9, dirty). Cannot fetch/merge it locally (no creds). Wait for human to merge #620 into #608 branch and close #619; then re-verify head has spec section 8 (gh aw observability), npm test, update PR body (stale text: OBS-001..032 -> ..042), ask @reviewer to re-review. OLD: Fallback PR #618 merged into #608 branch (head 3d7c8a90, verified 171 tests, --check clean). Wait for @reviewer APPROVED review (latest reviews all COMMENTED). When APPROVED: merge_pr(608) + @executor comment; then Run B (Testing -> Done). Human k3d live check still pending.
-runs: 25
+checkpoint: Run 28. #620 now MERGED into #608 branch (head 25dc628b). Verified: spec has section 8 (gh aw observability, experimental), 1.2 exclusion gone, 173 tests pass, --check clean, PR body current (OBS-001..043). Asked @reviewer to re-review 25dc628b and @eedorenko to confirm keeping b17fc4a code fix + run k3d live check + close fallbacks #615/616/618/619/620. When reviewer APPROVED: merge_pr(608) + @executor comment; then Run B (Testing -> Done).
+runs: 28
 
 # Understanding
 
@@ -36,6 +36,7 @@ Remaining: re-review, human live check, merge flow.
 
 # Run log
 
+- Run 28: triggered by reviewer comment on stale b17fc4a; head already 25dc628b with spec v0.2.0; verified, no code change, requested re-review.
 - Run 27: triggered on #619 (stale fallback); no code change; asked human to merge #620 / close #619.
 - Run 26: reviewer findings fixed (ratio_strict for Tier B credits; PR body rewritten); commit b17fc4a9; 173 tests.
 - Run 25 (PR #618 merged trigger): confirmed #618 was a fallback merged into #608 branch, not main; verified tests; no APPROVED review yet; status comment posted.
