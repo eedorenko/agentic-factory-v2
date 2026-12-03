@@ -24,7 +24,7 @@ OTLP_PORT=4318
 DO_DESTROY=0
 DO_SEED=1
 DO_NGROK=1
-STATE_DIR="${GH_AW_QUICKSTART_STATE:-$HOME/.gh-aw-quickstart}"
+STATE_BASE="${GH_AW_QUICKSTART_STATE:-$HOME/.gh-aw-quickstart}"
 
 usage() {
   cat <<EOF
@@ -35,7 +35,7 @@ OpenTelemetry Collector, imports the 7 gh-aw SLO dashboards, starts a synthetic 
 and exposes the collector's OTLP endpoint through an ngrok tunnel. Safe to re-run.
 
 Options:
-  --destroy              Delete the cluster, stop port-forwards and ngrok, remove local state
+  --destroy              Delete the cluster (see --cluster), stop its port-forwards and ngrok, remove its local state
   --cluster NAME         Cluster name (default: $CLUSTER)
   --grafana-port PORT    Local port for Grafana (default: $GRAFANA_PORT)
   --otlp-port PORT       Local port for the collector's OTLP/HTTP receiver (default: $OTLP_PORT)
@@ -79,9 +79,10 @@ case "$CLUSTER" in
   *[!a-z0-9-]* | "") die "cluster name must be lowercase letters, digits and hyphens" ;;
 esac
 
-# ---------- state (pid files, logs, generated credentials) ----------
+# ---------- state (pid files, logs, generated credentials), kept per cluster ----------
+STATE_DIR="$STATE_BASE/$CLUSTER"
 mkdir -p "$STATE_DIR"
-chmod 700 "$STATE_DIR"
+chmod 700 "$STATE_BASE" "$STATE_DIR"
 
 pid_alive() { [ -f "$STATE_DIR/$1.pid" ] && kill -0 "$(cat "$STATE_DIR/$1.pid")" 2>/dev/null; }
 
@@ -90,16 +91,23 @@ stop_bg() {
     kill "$(cat "$STATE_DIR/$1.pid")" 2>/dev/null || true
     info "stopped $1"
   fi
-  rm -f "$STATE_DIR/$1.pid"
+  rm -f "$STATE_DIR/$1.pid" "$STATE_DIR/$1.cmd"
 }
 
+# Reuse a live process only if it was started with the same command line (same cluster context
+# and ports); otherwise replace it so a changed --cluster or port never keeps a stale forward.
 start_bg() {
   local name="$1"
   shift
   if pid_alive "$name"; then
-    info "$name already running (pid $(cat "$STATE_DIR/$name.pid"))"
-    return 0
+    if [ "$(cat "$STATE_DIR/$name.cmd" 2>/dev/null)" = "$*" ]; then
+      info "$name already running (pid $(cat "$STATE_DIR/$name.pid"))"
+      return 0
+    fi
+    info "$name was started with different settings, restarting it"
+    stop_bg "$name"
   fi
+  printf '%s' "$*" >"$STATE_DIR/$name.cmd"
   nohup "$@" >"$STATE_DIR/$name.log" 2>&1 &
   echo $! >"$STATE_DIR/$name.pid"
   disown 2>/dev/null || true
@@ -159,8 +167,9 @@ if [ "$DO_DESTROY" = 1 ]; then
     kind delete cluster --name "$CLUSTER" && found=1
   fi
   if [ "$found" = 1 ]; then ok "cluster deleted"; else info "no cluster named '$CLUSTER' found (nothing to delete)"; fi
-  step "Removing local state"
+  step "Removing local state for cluster '$CLUSTER'"
   rm -rf "$STATE_DIR"
+  rmdir "$STATE_BASE" 2>/dev/null || true
   ok "done"
   exit 0
 fi
@@ -228,7 +237,9 @@ hm repo update prometheus-community >/dev/null
 hm upgrade --install "$RELEASE" prometheus-community/kube-prometheus-stack \
   --namespace "$NAMESPACE" --create-namespace \
   --set alertmanager.enabled=false \
-  --set prometheus.prometheusSpec.retention=7d \
+  --set prometheus.prometheusSpec.retention=30d \
+  --set 'prometheus.prometheusSpec.storageSpec.volumeClaimTemplate.spec.accessModes[0]=ReadWriteOnce' \
+  --set prometheus.prometheusSpec.storageSpec.volumeClaimTemplate.spec.resources.requests.storage=10Gi \
   --wait --timeout 10m >/dev/null
 ok "kube-prometheus-stack installed in namespace '$NAMESPACE'"
 
