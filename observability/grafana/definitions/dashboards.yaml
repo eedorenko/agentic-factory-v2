@@ -1,7 +1,7 @@
 # Dashboard structure for the gh-aw SLO dashboards: glance -> scan -> commit.
-# Read by tools/generate.mjs (later: `gh aw observability generate`), which writes
+# Read by tools/generate.mjs (later: `gh aw observability dashboards generate`), which writes
 # dashboards/*.json. SLIs, SLOs and thresholds come from slis.yaml and are never repeated here.
-# Schema and processing rules: specs/grafana-dashboards-spec.md. Template functions used by
+# Structure: ../schemas/dashboards.schema.json. Processing rules: specs/grafana-dashboards-spec.md. Template functions used by
 # `expr`: see README.md in this directory.
 #
 # Dashboard fields

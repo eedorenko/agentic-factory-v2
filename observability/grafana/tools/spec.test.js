@@ -81,3 +81,31 @@ test('spec alert table matches the alerts in slis.yaml', async () => {
   for (const s of named) assert.match(alerts, new RegExp(`\`${s.alert.name}\` \\| ${s.id} \\|`), `${s.alert.name} row`);
   assert.equal([...alerts.matchAll(/^\| `GhAw/gm)].length, named.length);
 });
+
+test('spec frames observability as monitoring plus troubleshooting and maps the tiers onto it', () => {
+  const intro = section('### 1.1 Purpose', '### 1.2');
+  assert.match(intro, /two dimensions/);
+  assert.match(intro, /\*\*Measuring and monitoring\*\*/);
+  assert.match(intro, /\*\*Troubleshooting\*\*/);
+  assert.match(intro, /\| \*\*Glance\*\* \| Monitoring \|/);
+  assert.match(intro, /\| \*\*Scan\*\* \| Monitoring \|/);
+  assert.match(intro, /\| \*\*Commit\*\* \| Troubleshooting \|/);
+  assert.match(intro, /happiness factors, SLIs and SLOs/);
+});
+
+test('spec scopes every command under `gh aw observability dashboards`', () => {
+  for (const verb of ['generate', 'validate', 'import']) {
+    assert.ok(!new RegExp(`gh aw observability ${verb}\\b`).test(spec), `no unscoped "gh aw observability ${verb}"`);
+    assert.ok(spec.includes(`gh aw observability dashboards ${verb}`), `dashboards ${verb} is defined`);
+  }
+});
+
+test('spec section 4.3 names both JSON Schemas, and the published schema files exist', async () => {
+  const s43 = section('### 4.3 JSON Schemas', '## 5.');
+  const { existsSync } = await import('node:fs');
+  for (const name of ['slis.schema.json', 'dashboards.schema.json']) {
+    assert.ok(s43.includes(`\`${name}\``), `${name} is named in section 4.3`);
+    assert.ok(existsSync(join(here, '..', 'schemas', name)), `${name} is published`);
+  }
+  assert.ok(section('## 8.', '## 9.').includes('schemas/slis.schema.json'), 'section 8.6 lists the embedded schemas');
+});

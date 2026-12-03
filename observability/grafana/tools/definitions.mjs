@@ -5,11 +5,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseYaml } from './yaml-lite.mjs';
+import { validateSchema } from './schema-lite.mjs';
 import { expand } from './templates.mjs';
 import { LABELS, VARIABLE_NAMES, TEXTBOX_VARIABLES, ACTIONS_LINK } from '../definitions/common.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const DEFINITIONS_DIR = join(here, '..', 'definitions');
+export const SCHEMAS_DIR = join(here, '..', 'schemas');
 
 export class DefinitionError extends Error {}
 
@@ -18,6 +20,13 @@ const fail = (where, message) => { throw new DefinitionError(`${where}: ${messag
 function checkKeys(obj, allowed, where) {
   if (obj === null || typeof obj !== 'object' || Array.isArray(obj)) fail(where, 'expected a mapping');
   for (const key of Object.keys(obj)) if (!allowed.includes(key)) fail(where, `unknown field "${key}"`);
+}
+
+// Structural validation against schemas/<name>.schema.json (spec section 4). Cross-field and cross-file rules follow in code.
+function checkSchema(name, doc, file) {
+  const schema = JSON.parse(readFileSync(join(SCHEMAS_DIR, `${name}.schema.json`), 'utf8'));
+  const [first] = validateSchema(schema, doc);
+  if (first) fail(file, `schema ${name}.schema.json: ${first}`);
 }
 
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -99,6 +108,7 @@ export function parseSlis(source, file = 'slis.yaml') {
       fail(`${file} ${s.id} expr`, e.message);
     }
   }
+  checkSchema('slis', doc, file);
   return { factors, slis };
 }
 
@@ -413,6 +423,7 @@ export function parseDashboards(source, file = 'dashboards.yaml') {
     if (dup) fail(file, `duplicate dashboard ${key} "${dup}"`);
   }
   for (const f of Object.values(FACTORS)) if (!defs.some((d) => d.uid === f.dashboard)) fail(file, `factor dashboard ${f.dashboard} is not defined`);
+  checkSchema('dashboards', doc, file);
   return defs;
 }
 

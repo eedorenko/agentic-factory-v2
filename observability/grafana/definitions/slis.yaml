@@ -2,8 +2,8 @@
 # and alert rules. Changing an SLO or amber margin here changes all of them.
 #
 # Happiness factor -> SLI (a PromQL ratio/quantile) -> SLO (threshold) -> dashboard tier.
-# Read by tools/generate.mjs (later: `gh aw observability generate`). Schema and processing
-# rules: specs/grafana-dashboards-spec.md. Template functions used by `expr`: see README.md
+# Read by tools/generate.mjs (later: `gh aw observability dashboards generate`). Structure:
+# ../schemas/slis.schema.json. Processing rules: specs/grafana-dashboards-spec.md. Template functions used by `expr`: see README.md
 # in this directory.
 #
 # SLI fields

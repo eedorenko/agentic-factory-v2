@@ -7,7 +7,7 @@ sidebar:
 
 # Grafana Dashboards for gh-aw OTEL Metrics Specification
 
-**Version**: 0.2.0
+**Version**: 0.3.0
 **Status**: Working Draft
 **Latest Version**: https://github.com/github/gh-aw/blob/main/specs/grafana-dashboards-spec.md
 **Editors**: GitHub gh-aw Team (GitHub, Inc.)
@@ -17,7 +17,7 @@ sidebar:
 
 ## Abstract
 
-This specification defines how GitHub Agentic Workflows (gh-aw) operators observe a fleet of agentic workflows with Grafana. It defines a declarative data model, in two YAML files, for service level indicators (SLIs), service level objectives (SLOs), dashboards and alert rules. It also defines the processing model that turns those files into importable Grafana dashboard JSON and Prometheus alert rules, and the three-tier dashboard structure (glance, scan, commit) that the generator produces. It defines the experimental `gh aw observability` command (`generate`, `validate`, `import`) that runs the processing model and publishes the result to Grafana.
+This specification defines how GitHub Agentic Workflows (gh-aw) operators observe a fleet of agentic workflows with Grafana. Observability has two dimensions: monitoring the fleet against what its consumers expect, and troubleshooting when that expectation is violated. The specification defines a declarative data model, in two YAML files with published JSON Schemas, for service level indicators (SLIs), service level objectives (SLOs), dashboards and alert rules. It also defines the processing model that turns those files into importable Grafana dashboard JSON and Prometheus alert rules, and the three-tier dashboard structure (glance, scan, commit) that the generator produces. It defines the experimental `gh aw observability dashboards` command group (`generate`, `validate`, `import`) that runs the processing model and publishes the result to Grafana.
 
 Dashboards start from what the consumers of gh-aw workflows expect (happiness factors) rather than from the list of available metrics. Every panel traces to a happiness factor, an SLI and an SLO. The source metrics are those emitted by gh-aw as OpenTelemetry metrics (`specs/otel-observability-spec.md`) and exported to Prometheus.
 
@@ -25,7 +25,7 @@ Dashboards start from what the consumers of gh-aw workflows expect (happiness fa
 
 This is a Working Draft proposed to the `github/gh-aw` maintainers for review before implementation in gh-aw. It is self-contained: the data model, template vocabulary, source metrics, dashboards, alert rules, command line interface and compliance tests are all defined in this document. It is expected to change with maintainer feedback and with operational experience.
 
-The `gh aw observability` command (section 8) is a core deliverable of this proposal, not a later phase, and it is **experimental**: its flags, output and the definition schema may change without notice until the experimental marker is removed. A Node.js prototype in the contributing repository (`observability/grafana/tools/`) exists only as the reference oracle whose output the Go implementation is compared with (OBS-034); it is not proposed for inclusion in gh-aw. SLO thresholds in this version are initial defaults chosen without a measured baseline (see OBS-030).
+The `gh aw observability dashboards` command group (section 8) is a core deliverable of this proposal, not a later phase, and it is **experimental**: its flags, output and the definition schemas may change without notice until the experimental marker is removed. A Node.js prototype in the contributing repository (`observability/grafana/tools/`) exists only as the reference oracle whose output the Go implementation is compared with (OBS-034); it is not proposed for inclusion in gh-aw. SLO thresholds in this version are initial defaults chosen without a measured baseline (see OBS-030).
 
 **Governance**: This specification is maintained by the GitHub gh-aw Team. Feedback and errata should be submitted as issues to the `github/gh-aw` repository.
 
@@ -54,9 +54,24 @@ The `gh aw observability` command (section 8) is a core deliverable of this prop
 
 ### 1.1 Purpose
 
-Operators of a fleet of agentic workflows need to know whether the fleet is delivering work reliably, not which metrics exist. A dashboard organised by metric answers "what is emitted?"; a dashboard organised by happiness factor answers "are the people relying on this fleet satisfied, and if not, where do I look?".
+Observability of a fleet of agentic workflows has two dimensions:
 
-This specification applies the SLO/SLI methodology, glance, scan and commit, to the metrics gh-aw emits:
+1. **Measuring and monitoring**: define what "expected behavior" means for the consumers of the fleet, instrument it with metrics, monitor those metrics against thresholds, and detect when the expectation is violated.
+2. **Troubleshooting**: when monitoring detects a violation, drill down to identify and locate the root cause.
+
+The first dimension is why this specification defines happiness factors, SLIs and SLOs. A happiness factor states what consumers expect, an SLI measures it, and an SLO says how much of it is enough. Without them a dashboard is a set of numbers with no meaning: nothing says whether a value is good or bad. A dashboard organised by metric answers "what is emitted?"; a dashboard organised by happiness factor answers "are the people relying on this fleet satisfied, and if not, where do I look?".
+
+The glance, scan and commit tiers map directly onto the two dimensions:
+
+| Tier | Dimension | Question |
+|------|-----------|----------|
+| **Glance** | Monitoring | Is the fleet meeting expectations right now? |
+| **Scan** | Monitoring | Which workflows are not meeting them, and since when? |
+| **Commit** | Troubleshooting | Why is this workflow violating the SLO? |
+
+Glance and scan detect and localise a violation of an SLO. Commit explains it. Alert rules (section 7) extend the monitoring dimension to times when nobody is looking at a dashboard. The methodology follows [SLO-OBSERVABILITY].
+
+This specification applies it to the metrics gh-aw emits:
 
 1. **Glance**: one screen answers "is everything OK?".
 2. **Scan**: one dashboard per happiness factor answers "which workflows violate the SLO, and since when?".
@@ -66,12 +81,12 @@ This specification applies the SLO/SLI methodology, glance, scan and commit, to 
 
 This specification covers:
 
-- The SLI definition file (`slis.yaml`) and the dashboard definition file (`dashboards.yaml`)
+- The SLI definition file (`slis.yaml`) and the dashboard definition file (`dashboards.yaml`), and their JSON Schemas (`slis.schema.json`, `dashboards.schema.json`)
 - The PromQL template vocabulary used by SLI and panel expressions
 - The generator that produces Grafana dashboard JSON (schema 39) and Prometheus alert rules
 - The structure, panels, variables and links of the seven generated dashboards
 - The generated alert rules
-- The experimental `gh aw observability` command: `generate`, `validate` and `import` (section 8)
+- The experimental `gh aw observability dashboards` command group: `generate`, `validate` and `import` (section 8)
 - The source metrics the dashboards consume (Appendix A) and the upstream metric gaps found (Appendix B)
 - Conformance requirements and test procedures
 
@@ -99,9 +114,9 @@ This specification does NOT cover:
 
 This specification defines three conformance classes:
 
-- A **conforming definition set** is a pair of YAML files (`slis.yaml`, `dashboards.yaml`) that satisfies the requirements of section 4.
+- A **conforming definition set** is a pair of YAML files (`slis.yaml`, `dashboards.yaml`) that validates against the JSON Schemas of section 4.3 and satisfies the requirements of section 4.
 - A **conforming generator** reads a conforming definition set and satisfies the requirements of sections 5 to 7 and 9. The generated dashboards and alert rules MUST satisfy sections 6 and 7.
-- A **conforming command** is an implementation of `gh aw observability` that satisfies section 8 and uses a conforming generator.
+- A **conforming command** is an implementation of `gh aw observability dashboards` that satisfies section 8 and uses a conforming generator.
 
 ### 2.2 Requirements Notation
 
@@ -142,7 +157,11 @@ Normative requirements are additionally identified by a short requirement code o
 
 **Definition set**: `slis.yaml` and `dashboards.yaml` together.
 
-**Output directory**: The directory `gh aw observability generate` writes to; it holds `dashboards/*.json` and `alerts/alerts.rules.yml`.
+**Output directory**: The directory `gh aw observability dashboards generate` writes to; it holds `dashboards/*.json` and `alerts/alerts.rules.yml`.
+
+**Monitoring / troubleshooting**: The two dimensions of observability (section 1.1). Monitoring detects that an SLO is violated; troubleshooting locates the root cause.
+
+**Definition schema**: A JSON Schema (Draft-07) that describes the structure of one definition file (section 4.3).
 
 **Experimental**: A command or feature whose interface may change or be removed without a deprecation period (section 8.1).
 
@@ -150,7 +169,7 @@ Normative requirements are additionally identified by a short requirement code o
 
 ## 4. Data Model
 
-Both files are YAML documents. Unknown fields at any level MUST be rejected (OBS-001). In the gh-aw repository the default definition set is embedded in the `gh` extension and can be exported with `gh aw observability generate --init-definitions <dir>` (section 8.2); a user-supplied set is read from the directory given by `--definitions`.
+Both files are YAML documents, each described by a JSON Schema (section 4.3). Unknown fields at any level MUST be rejected (OBS-001). In the gh-aw repository the default definition set is embedded in the `gh` extension and can be exported with `gh aw observability dashboards generate --init-definitions <dir>` (section 8.2); a user-supplied set is read from the directory given by `--definitions`.
 
 ### 4.1 SLI Definition File (`slis.yaml`)
 
@@ -239,6 +258,21 @@ dashboards:
 - **OBS-007**: Dashboard `uid` and `title` MUST each be unique across the definition set, `tier` MUST be one of `glance`, `scan`, `commit`, and every factor's `dashboard` MUST be the uid of a defined dashboard.
 - **OBS-008**: A panel MUST define `viz` from the allowed set and either `targets` or `slis`, and the generated panel MUST have a title and a question. A panel referencing an unknown SLI, link, filter variable or dashboard variable MUST be rejected.
 
+### 4.3 JSON Schemas
+
+Each definition file has a formal JSON Schema, in the same way as the other gh-aw primitives (workflow frontmatter, MCP configuration, safe outputs):
+
+| File | Schema | Describes |
+|------|--------|-----------|
+| `slis.yaml` | `slis.schema.json` | Factors, SLIs, SLOs and alert rules (section 4.1) |
+| `dashboards.yaml` | `dashboards.schema.json` | Dashboards, panels and sections (section 4.2) |
+
+The schemas are JSON Schema Draft-07 documents, each with a `$id` under `https://github.com/github/gh-aw/schemas/` (`slis.schema.json`, `dashboards.schema.json`) and a `version`. They set `additionalProperties: false` on every object that this specification defines, so an unknown field is rejected (OBS-001), and they declare the types, enumerations (`dir`, `severity`, `tier`, `viz`, variable names), patterns (SLI id) and required fields of sections 4.1 and 4.2. A JSON Schema cannot express every rule, so the schemas are necessary but not sufficient: rules that span fields or files (OBS-002, OBS-003, OBS-005, OBS-007, and the references of OBS-008) are checked by the validator in addition.
+
+The YAML files are validated after parsing, as data. The schemas also let an editor offer completion and inline validation for the files, for example through a `# yaml-language-server: $schema=<path>` comment at the top of a definition file.
+
+- **OBS-044**: The specification MUST ship a JSON Schema for each definition file. Every definition set accepted by a conforming generator MUST validate against these schemas, and the schemas MUST NOT accept a field that section 4 does not define.
+
 ---
 
 ## 5. Processing Model
@@ -248,12 +282,12 @@ The generator reads the definition set and writes one JSON file per dashboard to
 ### 5.1 Stages
 
 1. **Parse**: both YAML files are parsed as data (any YAML 1.2 parser yields the same data).
-2. **Validate**: the requirements of section 4 are checked. The first error aborts generation with the file, the SLI or panel, and the problem.
+2. **Validate**: both files are checked against their JSON Schemas (section 4.3) and the requirements of section 4 are checked. The first error aborts generation with the file, the SLI or panel, and the problem.
 3. **Expand**: template calls are expanded (section 5.2).
 4. **Build**: panels are derived or taken as written (section 5.3), laid out and rendered as Grafana JSON (section 5.4). Alert rules are rendered (section 7).
 5. **Write or check**: files are written, or with `--check` compared with the files already on disk; a difference fails the run (OBS-010).
 
-The `gh aw observability` command (section 8) runs stages 1 to 2 for `validate`, 1 to 5 for `generate`, and publishes the stage 4 output for `import`.
+The `gh aw observability dashboards` command group (section 8) runs stages 1 to 2 for `validate`, 1 to 5 for `generate`, and publishes the stage 4 output for `import`.
 
 ### 5.2 Template Expansion
 
@@ -413,28 +447,30 @@ One Prometheus alert rule is generated for each SLI that defines `alert`. The ru
 
 ## 8. Command Line Interface
 
-This section defines `gh aw observability`, a command group of the `gh aw` extension that runs the processing model (section 5) and publishes its output. It is a core deliverable of this proposal. It is **experimental** (section 8.1).
+This section defines `gh aw observability`, a command group of the `gh aw` extension, and its `dashboards` subcommand group. `dashboards` runs the processing model (section 5) and publishes its output. It is a core deliverable of this proposal. It is **experimental** (section 8.1).
+
+Observability is broader than dashboards: logs, traces and alerting pipelines are likely future topics. The command is therefore scoped by topic. `gh aw observability` owns no behaviour of its own; each topic is a subcommand group, so a new topic such as `gh aw observability logs` or `gh aw observability traces` can be added without changing any existing command.
 
 ```
-gh aw observability generate [flags]    Build dashboards and alert rules from definitions
-gh aw observability validate [flags]    Check definitions without writing anything
-gh aw observability import   [flags]    Push generated dashboards to a Grafana instance
+gh aw observability dashboards generate [flags]    Build dashboards and alert rules from definitions
+gh aw observability dashboards validate [flags]    Check definitions without writing anything
+gh aw observability dashboards import   [flags]    Push generated dashboards to a Grafana instance
 ```
 
 ### 8.1 Command Group and Experimental Status
 
-`observability` is registered in the `analysis` command group next to `logs`, `audit` and `health`. Its subcommands do not require a compiled workflow, a repository checkout or GitHub authentication; only `import` needs network access (section 8.4).
+`observability` is registered in the `analysis` command group next to `logs`, `audit` and `health`, and `dashboards` is its only subcommand group in this version. The dashboard subcommands do not require a compiled workflow, a repository checkout or GitHub authentication; only `import` needs network access (section 8.4).
 
 While experimental, flags, output formats, exit codes and the definition schema MAY change in any release without a deprecation period, and the command MUST NOT be relied on in automation without pinning the `gh aw` version. The marker is removed by a change to this specification that moves it out of Working Draft status.
 
-- **OBS-032**: The command group and each subcommand MUST be marked experimental: the short help of each MUST begin with `Experimental:`, and every invocation MUST print a one-line experimental notice to standard error. The notice MUST NOT be written to standard output, so that output remains machine readable.
-- **OBS-033**: The command group MUST provide exactly the subcommands `generate`, `validate` and `import`. Every subcommand MUST accept `--definitions <dir>` (default: the definition set embedded in the extension) and MUST exit with 0 on success, 1 on a validation, generation or import failure, and 2 on a usage error.
+- **OBS-032**: The `observability` group, the `dashboards` group and each subcommand MUST be marked experimental: the short help of each MUST begin with `Experimental:`, and every invocation MUST print a one-line experimental notice to standard error. The notice MUST NOT be written to standard output, so that output remains machine readable.
+- **OBS-033**: The `dashboards` group MUST provide exactly the subcommands `generate`, `validate` and `import`, and the `observability` group MUST NOT define `generate`, `validate` or `import` directly. Every dashboards subcommand MUST accept `--definitions <dir>` (default: the definition set embedded in the extension) and MUST exit with 0 on success, 1 on a validation, generation or import failure, and 2 on a usage error.
 
 ### 8.2 `generate`
 
 ```
-gh aw observability generate [--definitions <dir>] [--output <dir>] [--check]
-gh aw observability generate --init-definitions <dir> [--force]
+gh aw observability dashboards generate [--definitions <dir>] [--output <dir>] [--check]
+gh aw observability dashboards generate --init-definitions <dir> [--force]
 ```
 
 | Flag | Default | Meaning |
@@ -454,18 +490,18 @@ Output is the seven dashboards and the alert rule file of sections 6 and 7 for t
 ### 8.3 `validate`
 
 ```
-gh aw observability validate [--definitions <dir>] [--json]
+gh aw observability dashboards validate [--definitions <dir>] [--json]
 ```
 
-`validate` runs the parse and validate stages (section 5.1), including template expansion of every SLI at fleet and workflow scope (OBS-005), and writes nothing. On success it prints a one-line summary (SLI, dashboard and panel counts). On failure each error is one line of the form `<file>: <sli-or-panel>: <problem>`; with `--json` the errors are a JSON array of `{file, path, message}` on standard output.
+`validate` runs the parse and validate stages (section 5.1), including validation against the JSON Schemas of section 4.3 and template expansion of every SLI at fleet and workflow scope (OBS-005), and writes nothing. On success it prints a one-line summary (SLI, dashboard and panel counts). On failure each error is one line of the form `<file>: <sli-or-panel>: <problem>`; with `--json` the errors are a JSON array of `{file, path, message}` on standard output.
 
-- **OBS-037**: `validate` MUST perform no file writes and no network access, MUST report the first error and SHOULD report every error found, and MUST exit 1 when any requirement of section 4 or OBS-005, OBS-009 is violated.
+- **OBS-037**: `validate` MUST perform no file writes and no network access, MUST report the first error and SHOULD report every error found, and MUST exit 1 when a definition file does not validate against its schema (OBS-044) or any requirement of section 4 or OBS-005, OBS-009 is violated.
 
 ### 8.4 `import`
 
 ```
 GRAFANA_TOKEN=<service-account-token> \
-gh aw observability import --url <grafana-url> --datasource-uid <uid> \
+gh aw observability dashboards import --url <grafana-url> --datasource-uid <uid> \
   [--folder <title>] [--definitions <dir>] [--from <dir>] [--dry-run] [--verify] [--allow-insecure-http]
 ```
 
@@ -497,10 +533,12 @@ With `--verify` the command runs each panel and variable query through Grafana's
 
 | Path | Content |
 |------|---------|
-| `pkg/cli/observability_command.go` | Cobra command group and the three subcommands |
+| `pkg/cli/observability_command.go` | Cobra `observability` command group and its `dashboards` subcommand group with `generate`, `validate` and `import` |
 | `pkg/cli/observability/` | Go packages: YAML loading and validation (section 4), template expansion (section 5.2), panel derivation and rendering (sections 5.3 to 5.5), alert rendering (section 7), Grafana client (section 8.4) |
 | `pkg/cli/observability/definitions/` | `slis.yaml` and `dashboards.yaml`, embedded with `go:embed` |
+| `pkg/cli/observability/schemas/slis.schema.json`, `pkg/cli/observability/schemas/dashboards.schema.json` | The JSON Schemas of section 4.3, embedded with `go:embed` (as the other gh-aw schemas are) and compiled for `validate` |
 | `observability/grafana/dashboards/`, `observability/grafana/alerts/` | Golden generated output (OBS-034), importable by hand without the CLI |
+| `observability/grafana/schemas/` | The same two JSON Schemas, published for editors and other tools; a test MUST assert they equal the embedded copies |
 | `observability/grafana/README.md` | Operator guide: collector prerequisites (section 9.3), import, variables |
 | `docs/src/content/docs/reference/observability-grafana.md` | Reference documentation for the command |
 | `specs/grafana-dashboards-spec.md` | This specification |
@@ -560,7 +598,7 @@ SLO thresholds in this version are defaults chosen without a measured baseline.
 
 ## 10. Compliance Testing
 
-Tests for the generator requirements (OBS-001 to OBS-031 and OBS-043) are implemented in the prototype (`observability/grafana/tools/`, run with `npm test`) and are ported to Go as part of the command. Tests for the command requirements (OBS-032 to OBS-042) are planned and are implemented with the command. A traceability test fails if a requirement is missing from the checklist, or if a listed test no longer exists.
+Tests for the generator requirements (OBS-001 to OBS-031, OBS-043 and OBS-044) are implemented in the prototype (`observability/grafana/tools/`, run with `npm test`) and are ported to Go as part of the command. Tests for the command requirements (OBS-032 to OBS-042) are planned and are implemented with the command. A traceability test fails if a requirement is missing from the checklist, or if a listed test no longer exists.
 
 ### 10.1 Test Requirements
 
@@ -580,6 +618,7 @@ Tests for the generator requirements (OBS-001 to OBS-031 and OBS-043) are implem
 | T-OBS-012 | OBS-012 | Total tokens add cache writes, not cache reads | `total_tokens adds cache writes` |
 | T-OBS-013 | OBS-013 | Token types match the emitter | `token-type filters match the values gh-aw emits` |
 | T-OBS-026 | OBS-043 | Tier B ratios show no data while the metric is absent | `tier B ratio panels show no data` |
+| T-OBS-027 | OBS-044 | Definition files validate against the JSON Schemas, and the schemas reject unknown or malformed fields | `schemas validate the definition files` |
 | T-OBS-014 | OBS-014 | Fleet queries have no `$workflow` | `fleet queries carry no $workflow filter` |
 | T-OBS-015 | OBS-015 | Threshold steps put the SLO on the met side | `threshold steps colour the right side of the SLO` |
 | T-OBS-016 | OBS-016, OBS-017, OBS-031 | Glance banner and one stat per factor, linking to scan | `glance: telemetry banner plus five factor stat panels` |
@@ -641,6 +680,7 @@ OBS-027 to OBS-030 are verified by review: the generator imports no network or `
 | OBS-041 Import host, timeout, TLS and per-dashboard results | Planned (Go import test) | 1 | Required |
 | OBS-042 Verify semantics | Planned (Go import test) | 2 | Recommended |
 | OBS-043 Tier B ratios have no zero-fill | T-OBS-026 | 1 | Required |
+| OBS-044 JSON Schemas for definition files | T-OBS-027 | 1 | Required |
 
 ---
 
@@ -747,6 +787,12 @@ Gaps found while designing the dashboards, checked against `specs/otel-observabi
 ---
 
 ## Change Log
+
+### Version 0.3.0 (Working Draft) — 2026-12-03
+
+- Section 1.1 frames observability as two dimensions, measuring and monitoring, and troubleshooting, and maps glance and scan to monitoring and commit to troubleshooting. This is why happiness factors, SLIs and SLOs are defined.
+- Renamed the command group to `gh aw observability dashboards` (`generate`, `validate`, `import`), scoped by topic so that `gh aw observability logs`, `traces` and similar can be added later without breaking changes (section 8).
+- Added section 4.3 and requirement OBS-044: JSON Schemas (`slis.schema.json`, `dashboards.schema.json`) for the two definition files, used by `validate`. The prototype ships them in `observability/grafana/schemas/`.
 
 ### Version 0.2.0 (Working Draft) — 2026-12-03
 

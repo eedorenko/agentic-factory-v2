@@ -8,8 +8,8 @@ Declarative input for the dashboard generator. Nothing here is code.
 | `dashboards.yaml` | Dashboard structure: which panels, in which order, linking where |
 | `common.mjs` | The metric and label name map (collector-mapping fixes are one line here) and shared PromQL building blocks |
 
-The generator (`tools/generate.mjs`, later `gh aw observability generate`) reads the two YAML files and writes
-`dashboards/*.json` and `alerts/alerts.rules.yml`. Field-by-field schema: the header of each YAML file and
+The generator (`tools/generate.mjs`, later `gh aw observability dashboards generate`) reads the two YAML files and writes
+`dashboards/*.json` and `alerts/alerts.rules.yml`. Structure: `../schemas/slis.schema.json` and `../schemas/dashboards.schema.json` (JSON Schema Draft-07, checked on every load; point an editor's YAML language server at them for completion). Field-by-field description: the header of each YAML file and
 section 4 of `specs/grafana-dashboards-spec.md`.
 
 ## PromQL templates
