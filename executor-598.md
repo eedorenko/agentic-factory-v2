@@ -5,7 +5,7 @@ branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics (head e150
 pr: #608 (title "[Executor #598] ..." so the push tool accepts it)
 phase: verification / spec v0.3.0 delivered
 checkpoint: Run 31. Reviewer Mediums at e1503dac fixed: Commit row reworded in spec/dashboards.yaml/README/drilldown JSON (01e0030b), PR body refreshed (schemas ARE enforced via tools/schema-lite.mjs per owner 22:28 go-ahead; 181 tests). Waiting for @reviewer re-review, owner k3d smoke-test + sign-off; merge_pr(608) only if a real APPROVED review exists. Fallbacks #619/#621 should be closed unmerged by a human.
-runs: 32
+runs: 33
 
 # Understanding
 
@@ -38,6 +38,7 @@ Remaining: re-review, human live check, merge flow.
 
 # Run log
 
+- Run 33 (PR #608 reviewer COMMENT at 7950383f, 0 Med, 1 Low): reworded dashboards.yaml:310 panel question + regenerated drilldown JSON (local 589a5812, pushed via safe-output); 181 tests, --check clean. Still waiting: re-review, owner k3d + sign-off; merge only on APPROVED.
 - Run 32 (triggered on fallback #622 reviewer comment): #608 head is 7950383f (Commit wording fixed, 105 tool tests pass, --check clean). #622 is a redundant fallback (2-line extra wording tweak, dirty vs #608); recommend human close unmerged. No code change.
 - Run 31: fixed reviewer Mediums (Commit wording, PR body); 181 tests; --check clean. NOTE schema-lite + checkSchema are back in code (owner 22:28 directive).
 - Run 30: reverted code from c6da8dca, applied owner correction (monitoring only), b89211ad.
