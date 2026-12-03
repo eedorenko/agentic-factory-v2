@@ -304,6 +304,17 @@ for (const { def, json } of dashboards) {
   });
 }
 
+test('tier B ratio panels show no data, not a zero, while their numerator metric is not emitted', () => {
+  const tierB = dashboards.flatMap(({ json }) => flattenPanels(json)).filter(({ row }) => row === 'Tier B: not emitted yet');
+  const credits = tierB.find(({ panel }) => panel.title === 'Credits per safe-output item');
+  assert.ok(credits, 'credits per safe-output item panel exists');
+  for (const expr of queriesOf(credits.panel)) {
+    assert.ok(!expr.includes(' or '), 'no zero-fill branch');
+    assert.match(expr, /^\(sum\(increase\(gh_aw_ai_credits_usage_total/);
+  }
+  assert.equal(credits.panel.fieldConfig.defaults.noValue, 'No data');
+});
+
 test('tool-call success uses status "ok"; failures use "error"', () => {
   const exprs = dashboards.flatMap(({ json }) => flattenPanels(json).flatMap(({ panel }) => queriesOf(panel)));
   assert.ok(exprs.some((e) => e.includes('gh_aw_tool_status="ok"')));

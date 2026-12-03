@@ -256,6 +256,7 @@ The window of a call is, in order of precedence: the call's `window=`, the scope
 - **OBS-012**: `total_tokens` MUST equal input plus output plus cache-write tokens, and MUST NOT add cache-read tokens, because the `input` token type already includes cache reads (gh-aw `model_costs.cjs`). A missing cache-write series MUST count as 0.
 - **OBS-013**: The token type values used in queries MUST equal the values the gh-aw emitter writes (`input`, `output`, `input_cache_read`, `input_cache_write`).
 - **OBS-014**: Fleet-scope expansions MUST NOT contain `$workflow` or any other dashboard filter.
+- **OBS-032**: A ratio whose numerator is a Tier B metric MUST use `ratio_strict NUM DEN`, which has no value when `NUM` is absent or `DEN` is 0, so a metric that is not emitted yet is never shown as a healthy 0.
 
 ### 5.3 Panel Derivation
 
@@ -412,6 +413,7 @@ Tests are run with `npm test` and live in `observability/grafana/tools/`: `defin
 | T-OBS-011 | OBS-011 | Ratio shows no data for a zero denominator | `ratio shows no data` |
 | T-OBS-012 | OBS-012 | Total tokens add cache writes, not cache reads | `total_tokens adds cache writes` |
 | T-OBS-013 | OBS-013 | Token types match the emitter | `token-type filters match the values gh-aw emits` |
+| T-OBS-026 | OBS-032 | Tier B ratios show no data while the metric is absent | `tier B ratio panels show no data` |
 | T-OBS-014 | OBS-014 | Fleet queries have no `$workflow` | `fleet queries carry no $workflow filter` |
 | T-OBS-015 | OBS-015 | Threshold steps put the SLO on the met side | `threshold steps colour the right side of the SLO` |
 | T-OBS-016 | OBS-016, OBS-017, OBS-031 | Glance banner and one stat per factor, linking to scan | `glance: telemetry banner plus five factor stat panels` |
@@ -461,6 +463,7 @@ OBS-027 to OBS-030 are verified by review: the generator imports no network or `
 | OBS-029 Synthetic data labelled | Review | 1 | Required |
 | OBS-030 Tune thresholds | Operator practice | 2 | Recommended |
 | OBS-031 Telemetry banner first | T-OBS-016 | 1 | Required |
+| OBS-032 Tier B ratios have no zero-fill | T-OBS-026 | 1 | Required |
 
 ---
 
@@ -491,7 +494,7 @@ OBS-027 to OBS-030 are verified by review: the generator imports no network or `
 - Initial publication in the gh-aw W3C-style specification format.
 - Moved the SLI table and dashboard structure from `.mjs` modules to declarative `definitions/slis.yaml` and `definitions/dashboards.yaml`, with a PromQL template vocabulary expanded by the generator.
 - Glance tier is a telemetry-health banner plus one stat per happiness factor (replaces the worst-SLI gauges).
-- Normative requirement codes OBS-001 through OBS-031 and test IDs T-OBS-001 through T-OBS-025 established.
+- Normative requirement codes OBS-001 through OBS-032 and test IDs T-OBS-001 through T-OBS-026 established.
 
 ---
 

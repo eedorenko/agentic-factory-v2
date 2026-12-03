@@ -1291,7 +1291,7 @@
                 "uid": "${ds}"
               },
               "refId": "A",
-              "expr": "((sum(increase(gh_aw_ai_credits_usage_total{gh_aw_workflow_name=~\"$workflow\",gh_aw_job_name=~\"$job\"}[$__range]))) / ((sum(increase(gh_aw_workflow_output_items_total{gh_aw_workflow_name=~\"$workflow\",gh_aw_job_name=~\"$job\"}[$__range]))) > 0)) or (((sum(increase(gh_aw_workflow_output_items_total{gh_aw_workflow_name=~\"$workflow\",gh_aw_job_name=~\"$job\"}[$__range]))) > 0) * 0)",
+              "expr": "(sum(increase(gh_aw_ai_credits_usage_total{gh_aw_workflow_name=~\"$workflow\",gh_aw_job_name=~\"$job\"}[$__range]))) / ((sum(increase(gh_aw_workflow_output_items_total{gh_aw_workflow_name=~\"$workflow\",gh_aw_job_name=~\"$job\"}[$__range]))) > 0)",
               "legendFormat": "__auto",
               "instant": true,
               "range": false

@@ -413,4 +413,4 @@ dashboards:
             h: 6
             question: How many credits does one safe-output item cost? Lights up once gh-aw emits gh_aw.ai.credits.usage.
             targets:
-              - expr: "{{ratio {{series creditsUsage}} {{series outputItems}}}}"
+              - expr: "{{ratio_strict {{series creditsUsage}} {{series outputItems}}}}"

@@ -103,6 +103,14 @@ test('templates: ratio shows no data for a zero denominator and a real zero for 
   assert.equal(r.split('> 0').length - 1, 2);
 });
 
+test('templates: ratio_strict shows no data for an absent numerator', () => {
+  const r = expand('{{ratio_strict {{series creditsUsage}} {{series outputItems}}}}', FLEET);
+  assert.match(r, /^\(sum\(increase\(gh_aw_ai_credits_usage_total/);
+  assert.match(r, /\) > 0\)$/);
+  assert.ok(!r.includes(' or '), 'no zero-fill branch');
+  assert.equal(r.split('> 0').length - 1, 1);
+});
+
 test('templates: quoted fragments may carry arithmetic and nested calls', () => {
   const r = expand('{{ratio {{jobs window=1d}} "{{jobs window=7d}} / 7"}}', FLEET);
   assert.match(r, /\[1d\]/);

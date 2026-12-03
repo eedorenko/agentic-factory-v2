@@ -46,6 +46,7 @@ Options shared by the series functions: `window=W` (a range such as `6h`, `$slo_
 | `{{active_workflows window=W}}` | Number of workflows with at least one job in the window |
 | `{{otlp_failures [default_window=W]}}` | OTLP export failures (never workflow-scoped) |
 | `{{ratio NUM DEN}}` | `NUM / DEN`, "No data" when `DEN` is 0, a real 0 when `NUM` is absent and `DEN` is positive |
+| `{{ratio_strict NUM DEN}}` | `NUM / DEN`, "No data" when `DEN` is 0 or `NUM` is absent. Use it when `NUM` is a metric that may not be emitted (Tier B), so a missing series never reads as a healthy 0 |
 | `{{or_zero EXPR}}` | `EXPR or vector(0)` at fleet level, so "series absent" counts as 0 events |
 | `{{round EXPR}}` | `round(EXPR)` |
 | `{{per_hour EXPR}}` | `EXPR * 3600`, for per-second rates |

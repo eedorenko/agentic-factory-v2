@@ -207,6 +207,12 @@ const FUNCTIONS = {
     const [num, den] = p.pos.map((t) => expandArg(t, ctx));
     return `((${num}) / ((${den}) > 0)) or (((${den}) > 0) * 0)`;
   },
+  // {{ratio_strict NUM DEN}}: "No data" when DEN is 0 or NUM is absent, so a metric that is not emitted never reads as a healthy 0.
+  ratio_strict(args, ctx) {
+    const p = parseArgs(args, { positional: 2, name: 'ratio_strict' });
+    const [num, den] = p.pos.map((t) => expandArg(t, ctx));
+    return `(${num}) / ((${den}) > 0)`;
+  },
   // {{or_zero EXPR}}: a counter-like value where "series absent" means 0 events (fleet level only).
   or_zero(args, ctx) {
     const p = parseArgs(args, { positional: 1, name: 'or_zero' });
