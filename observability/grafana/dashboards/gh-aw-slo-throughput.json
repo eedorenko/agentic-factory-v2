@@ -130,7 +130,7 @@
       "id": 1,
       "type": "table",
       "title": "Throughput SLIs per workflow (worst first, click a workflow to drill down)",
-      "description": "Which workflows are violating the Throughput SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Jobs in window\" is the number of runs in the selected SLO window — low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: T1, T2.",
+      "description": "Which workflows are violating the Throughput SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Jobs in window\" is the number of runs in the selected SLO window: low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: T1, T2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -184,7 +184,7 @@
             "uid": "${ds}"
           },
           "refId": "D",
-          "expr": "sum by (gh_aw_workflow_name) (increase(gh_aw_workflow_output_items_total{gh_aw_workflow_name=~\"$workflow\", gh_aw_safe_output_type=\"create_pull_request\"}[$slo_window]))",
+          "expr": "sum by (gh_aw_workflow_name) (increase(gh_aw_workflow_output_items_total{gh_aw_workflow_name=~\"$workflow\",gh_aw_safe_output_type=\"create_pull_request\"}[$slo_window]))",
           "legendFormat": "__auto",
           "instant": true,
           "range": false,
@@ -196,7 +196,7 @@
             "uid": "${ds}"
           },
           "refId": "E",
-          "expr": "sum by (gh_aw_workflow_name) (increase(gh_aw_workflow_output_items_total{gh_aw_workflow_name=~\"$workflow\", gh_aw_safe_output_type=\"merge_pr\"}[$slo_window]))",
+          "expr": "sum by (gh_aw_workflow_name) (increase(gh_aw_workflow_output_items_total{gh_aw_workflow_name=~\"$workflow\",gh_aw_safe_output_type=\"merge_pr\"}[$slo_window]))",
           "legendFormat": "__auto",
           "instant": true,
           "range": false,
@@ -383,7 +383,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "T1 Throughput vs baseline vs SLO",
-      "description": "T1 Throughput vs baseline: successful agent runs in the last 24h / 7d daily average. SLO: SLO: ≥ 60% (amber ≥ 40%).. Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: T1.",
+      "description": "T1 Throughput vs baseline: successful agent runs in the last 24h / 7d daily average. SLO: ≥ 60% (amber ≥ 40%). Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: T1.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -521,7 +521,7 @@
       "id": 3,
       "type": "timeseries",
       "title": "T2 Productive outputs per agent run vs SLO",
-      "description": "T2 Productive outputs per agent run: non-noop safe outputs / agent runs. SLO: SLO: ≥ 0.5 (amber ≥ 0.3).. Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: T2.",
+      "description": "T2 Productive outputs per agent run: non-noop safe outputs / agent runs. SLO: ≥ 0.5 (amber ≥ 0.3). Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: T2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"

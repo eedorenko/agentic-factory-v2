@@ -1,7 +1,7 @@
 {
   "uid": "gh-aw-slo-overview",
   "title": "gh-aw / SLO Overview",
-  "description": "Glance: is the agentic-workflow fleet meeting expectations right now, and which happiness factor is not? Five gauges, one per happiness factor, each showing the actual value of its worst SLI against the SLO: green (comfortable), yellow (approaching) or red (breached). Click a gauge to scan which workflows violate it.",
+  "description": "Glance: is the agentic-workflow fleet meeting expectations right now, and which happiness factor is not? One stat per happiness factor shows its primary SLI against the SLO: green (met), orange (inside the amber margin) or red (breached). The other SLIs of each factor are on its scan dashboard. Click a stat to scan which workflows violate it.",
   "tags": [
     "gh-aw",
     "otel",
@@ -194,7 +194,7 @@
       "id": 2,
       "type": "stat",
       "title": "Availability",
-      "description": "A2 Timeout ratio: jobs ending timed_out / non-cancelled jobs. SLO: SLO: ≤ 2% (amber ≤ 4%).. Click to scan by workflow. [Tier A]\nSLI: A2.",
+      "description": "A2 Timeout ratio: jobs ending timed_out / non-cancelled jobs. SLO: ≤ 2% (amber ≤ 4%). Click to scan by workflow. [Tier A]\nSLI: A2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -270,7 +270,7 @@
       "id": 3,
       "type": "stat",
       "title": "Responsiveness",
-      "description": "R1 Agent job p95 duration: p95 duration of agent jobs. SLO: SLO: ≤ 20 min (amber ≤ 25 min).. Click to scan by workflow. [Tier A]\nSLI: R1.",
+      "description": "R1 Agent job p95 duration: p95 duration of agent jobs. SLO: ≤ 20 min (amber ≤ 25 min). Click to scan by workflow. [Tier A]\nSLI: R1.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -346,7 +346,7 @@
       "id": 4,
       "type": "stat",
       "title": "Throughput",
-      "description": "T1 Throughput vs baseline: successful agent runs in the last 24h / 7d daily average. SLO: SLO: ≥ 60% (amber ≥ 40%).. Click to scan by workflow. [Tier A]\nSLI: T1.",
+      "description": "T1 Throughput vs baseline: successful agent runs in the last 24h / 7d daily average. SLO: ≥ 60% (amber ≥ 40%). Click to scan by workflow. [Tier A]\nSLI: T1.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -422,7 +422,7 @@
       "id": 5,
       "type": "stat",
       "title": "Quality",
-      "description": "Q1 Job success ratio: successful jobs / non-cancelled jobs. SLO: SLO: ≥ 95% (amber ≥ 90%).. Click to scan by workflow. [Tier A]\nSLI: Q1.",
+      "description": "Q1 Job success ratio: successful jobs / non-cancelled jobs. SLO: ≥ 95% (amber ≥ 90%). Click to scan by workflow. [Tier A]\nSLI: Q1.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -498,7 +498,7 @@
       "id": 6,
       "type": "stat",
       "title": "Cost efficiency",
-      "description": "C2 Burn rate vs baseline: tokens in the last 24h / 7d daily average. SLO: SLO: ≤ 2× (amber ≤ 3×).. Click to scan by workflow. [Tier A]\nSLI: C2.",
+      "description": "C2 Burn rate vs baseline: tokens in the last 24h / 7d daily average. SLO: ≤ 2× (amber ≤ 3×). Click to scan by workflow. [Tier A]\nSLI: C2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -524,11 +524,12 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "unit": "suffix:×",
           "noValue": "No data",
           "color": {
             "mode": "thresholds"
           },
+          "decimals": 2,
           "thresholds": {
             "mode": "absolute",
             "steps": [

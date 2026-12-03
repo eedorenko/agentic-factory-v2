@@ -130,7 +130,7 @@
       "id": 1,
       "type": "table",
       "title": "Availability SLIs per workflow (worst first, click a workflow to drill down)",
-      "description": "Which workflows are violating the Availability SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Jobs in window\" is the number of runs in the selected SLO window — low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: A2.",
+      "description": "Which workflows are violating the Availability SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Jobs in window\" is the number of runs in the selected SLO window: low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: A2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -278,7 +278,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "A1 Fleet liveness vs SLO",
-      "description": "A1 Fleet liveness: jobs reported in the last 6h. SLO: SLO: ≥ 1.. Red dashed line = SLO threshold. [Tier A]\nSLI: A1.",
+      "description": "A1 Fleet liveness: jobs reported in the last 6h. SLO: ≥ 1. Red dashed line = SLO threshold. [Tier A]\nSLI: A1.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -376,7 +376,7 @@
       "id": 3,
       "type": "timeseries",
       "title": "A2 Timeout ratio vs SLO",
-      "description": "A2 Timeout ratio: jobs ending timed_out / non-cancelled jobs. SLO: SLO: ≤ 2% (amber ≤ 4%).. Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: A2.",
+      "description": "A2 Timeout ratio: jobs ending timed_out / non-cancelled jobs. SLO: ≤ 2% (amber ≤ 4%). Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: A2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -514,7 +514,7 @@
       "id": 4,
       "type": "timeseries",
       "title": "A4 Telemetry health vs SLO",
-      "description": "A4 Telemetry health: OTLP export failures in the last hour (trust gate: when red, every other tile may be understated). SLO: SLO: ≤ 0.. Red dashed line = SLO threshold. [Tier A]\nSLI: A4.",
+      "description": "A4 Telemetry health: OTLP export failures in the last hour (trust gate, when red every other tile may be understated). SLO: ≤ 0. Red dashed line = SLO threshold. [Tier A]\nSLI: A4.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -612,7 +612,7 @@
       "id": 5,
       "type": "table",
       "title": "A3 Silent workflows (active in 7d, silent in 24h)",
-      "description": "A3 Silent workflows: workflows that ran in the last 7 days but have not run in the last 24 hours. Informational — event-driven workflows are legitimately quiet between triggers. [Tier A]\nSLI: A3.",
+      "description": "A3 Silent workflows: workflows that ran in the last 7 days but have not run in the last 24 hours. Informational: event-driven workflows are legitimately quiet between triggers. [Tier A]\nSLI: A3.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"

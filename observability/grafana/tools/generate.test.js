@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { generateAll, generateAlerts, buildDashboard, DEFINITIONS, DASHBOARD_DIR, ALERTS_FILE } from './generate.mjs';
-import { SLIS, SLI_BY_ID, FACTORS, thresholdSteps, fleetExpr, gaugeSteps, gaugeLabel, gaugeSlis } from '../definitions/slo.mjs';
+import { SLIS, SLI_BY_ID, FACTORS, thresholdSteps, fleetExpr } from './definitions.mjs';
 import { allMetricNames, ALIAS_NAMES, LABELS, VARIABLE_NAMES, TEXTBOX_VARIABLES, METRICS } from '../definitions/common.mjs';
 
 const dashboards = DEFINITIONS.map((def) => ({ def, json: buildDashboard(def) }));
@@ -47,7 +47,7 @@ test('seven dashboards (1 glance, 5 scan, 1 commit) with unique uid and title', 
     'gh-aw-slo-availability', 'gh-aw-slo-cost', 'gh-aw-slo-overview', 'gh-aw-slo-quality',
     'gh-aw-slo-responsiveness', 'gh-aw-slo-throughput', 'gh-aw-workflow-drilldown',
   ]);
-  for (const f of Object.values(FACTORS)) assert.ok(dashboards.some((d) => d.json.uid === f.uid), f.uid);
+  for (const f of Object.values(FACTORS)) assert.ok(dashboards.some((d) => d.json.uid === f.dashboard), f.dashboard);
 });
 
 const byUid = (uid) => dashboards.find((d) => d.json.uid === uid).json;
@@ -58,6 +58,7 @@ test('SLI table: every SLI has a factor, query, and a coherent SLO', () => {
   for (const s of SLIS) {
     assert.ok(FACTORS[s.factor], `${s.id} factor`);
     assert.equal(typeof s.expr, 'function');
+    assert.ok(!s.expr({ filters: [], by: '' }).includes('{{'), `${s.id} leaves no unexpanded template`);
     if (s.informational) continue;
     assert.ok(['min', 'max'].includes(s.dir), `${s.id} dir`);
     assert.equal(typeof s.slo, 'number', `${s.id} slo`);
@@ -109,7 +110,7 @@ test('glance: telemetry banner plus five factor stat panels each showing a prima
   for (const [, f] of Object.entries(FACTORS)) {
     const p = factors.find((x) => x.title === f.label);
     assert.equal(p.type, 'stat', `${p.title} is a stat`);
-    assert.ok(p.fieldConfig.defaults.links[0].url.includes(f.uid), `${p.title} links to its scan dashboard`);
+    assert.ok(p.fieldConfig.defaults.links[0].url.includes(f.dashboard), `${p.title} links to its scan dashboard`);
     assert.equal(p.targets.length, 1, `${p.title}: one query for the primary SLI`);
     assert.match(p.targets[0].legendFormat, /SLO/, `${p.title}: legend includes SLO target`);
     assert.ok(p.fieldConfig.defaults.thresholds.steps.length >= 2, `${p.title}: has colour thresholds`);
@@ -117,46 +118,23 @@ test('glance: telemetry banner plus five factor stat panels each showing a prima
   }
 });
 
-test('gauge steps: red at breach, yellow when approaching, SLO value itself is not breached', () => {
-  const q1 = gaugeSteps(SLI_BY_ID.get('Q1'));
-  assert.deepEqual(q1, { base: 'red', steps: [[0.95, 'yellow'], [0.97, 'green']] });
-  const r1 = gaugeSteps(SLI_BY_ID.get('R1'));
-  assert.equal(r1.base, 'green');
-  assert.equal(r1.steps[0][1], 'yellow');
-  assert.equal(r1.steps[1][1], 'red');
-  assert.ok(r1.steps[1][0] > 1200, 'exactly 20 min still counts as met');
-  assert.ok(r1.steps[0][0] < 1200, 'yellow starts before the SLO');
-  assert.deepEqual(gaugeSteps(SLI_BY_ID.get('A4')).steps.map((x) => x[1]), ['red']);
-});
-
-test('gauge margins: warn sits inside the SLO side, ranges contain SLO and warn', () => {
-  for (const s of SLIS.filter((x) => !x.informational)) {
-    assert.ok(Array.isArray(s.range) && s.range[0] < s.range[1], `${s.id} range`);
-    assert.ok(s.slo >= s.range[0] && s.slo <= s.range[1], `${s.id} range holds the SLO`);
-    if (s.warn !== undefined) {
-      assert.ok(s.dir === 'min' ? s.warn > s.slo : s.warn < s.slo, `${s.id} warn is on the good side of the SLO`);
-      assert.ok(s.warn >= s.range[0] && s.warn <= s.range[1], `${s.id} range holds warn`);
-    }
-  }
-});
-
 test('scan: every panel traces to SLI ids of its own factor; each table is sorted worst-first', () => {
   for (const [factor, f] of Object.entries(FACTORS)) {
-    const json = byUid(f.uid);
+    const json = byUid(f.dashboard);
     const panels = flattenPanels(json).map((x) => x.panel);
-    assert.ok(panels.some((p) => p.type === 'table'), `${f.uid} has a per-workflow table`);
-    assert.ok(panels.some((p) => p.type === 'timeseries' && p.targets.some((t) => t.legendFormat === 'SLO' || /^[A-Z]\d /.test(t.legendFormat))), `${f.uid} has an SLI vs SLO time series`);
+    assert.ok(panels.some((p) => p.type === 'table'), `${f.dashboard} has a per-workflow table`);
+    assert.ok(panels.some((p) => p.type === 'timeseries' && p.targets.some((t) => t.legendFormat === 'SLO' || /^[A-Z]\d /.test(t.legendFormat))), `${f.dashboard} has an SLI vs SLO time series`);
     for (const p of panels) {
       const m = p.description.match(/SLI: ([A-Z0-9, ]+)\./);
-      assert.ok(m, `${f.uid}/${p.title} has no SLI trace`);
+      assert.ok(m, `${f.dashboard}/${p.title} has no SLI trace`);
       for (const id of m[1].split(',').map((x) => x.trim())) {
         assert.ok(SLI_BY_ID.has(id), `${p.title}: unknown SLI ${id}`);
         assert.equal(SLI_BY_ID.get(id).factor, factor, `${p.title}: SLI ${id} belongs to another factor`);
       }
     }
     const table = panels.find((p) => p.title.includes('SLIs per workflow'));
-    assert.ok(table.options.sortBy.length === 1, `${f.uid} table sorted`);
-    assert.ok(table.fieldConfig.overrides.some((o) => o.properties.some((x) => x.id === 'links')), `${f.uid} workflow column links to the drilldown`);
+    assert.ok(table.options.sortBy.length === 1, `${f.dashboard} table sorted`);
+    assert.ok(table.fieldConfig.overrides.some((o) => o.properties.some((x) => x.id === 'links')), `${f.dashboard} workflow column links to the drilldown`);
   }
 });
 
@@ -216,6 +194,14 @@ test('alert rules where a quiet fleet would misfire require a minimum job count'
 
 test('fleet queries carry no $workflow filter (glance is fleet level)', () => {
   for (const s of SLIS) assert.ok(!fleetExpr(s).includes('$workflow'), s.id);
+});
+
+test('every SLI expansion leaves no unexpanded template at fleet or workflow scope', () => {
+  for (const s of SLIS) {
+    for (const ctx of [{ filters: [], by: '' }, { filters: ['workflow'], by: 'gh_aw_workflow_name' }]) {
+      assert.ok(!/\{\{|\}\}/.test(s.expr(ctx)), `${s.id} leaves no unexpanded template`);
+    }
+  }
 });
 
 for (const { def, json } of dashboards) {
