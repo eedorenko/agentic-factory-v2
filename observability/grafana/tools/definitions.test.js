@@ -5,6 +5,7 @@ import { parseYaml, YamlError } from './yaml-lite.mjs';
 import { expand, TemplateError, TEMPLATE_FUNCTIONS } from './templates.mjs';
 import { parseSlis, parseDashboards, alertRulesYaml, DefinitionError, SLIS, FACTORS, DEFINITIONS_DIR } from './definitions.mjs';
 import { join } from 'node:path';
+import { validateSchema } from './schema-lite.mjs';
 
 const FLEET = { filters: [], by: '' };
 const SCOPED = { filters: ['workflow'], by: '' };
@@ -250,4 +251,61 @@ test('every SLI of the committed table is shown on a scan dashboard of its facto
     const traced = scan.sections.flatMap((x) => x.panels).flatMap((p) => p.slis);
     assert.ok(traced.includes(s.id), `${s.id} appears on ${scan.uid}`);
   }
+});
+
+// ---------------------------------------------------------------- JSON Schemas
+
+const schemaOf = (name) => JSON.parse(readFileSync(join(DEFINITIONS_DIR, '..', 'schemas', `${name}.schema.json`), 'utf8'));
+const defsOf = (name) => parseYaml(readFileSync(join(DEFINITIONS_DIR, `${name}.yaml`), 'utf8'));
+
+test('schemas validate the definition files and are Draft-07 documents with ids and versions', () => {
+  for (const name of ['slis', 'dashboards']) {
+    const schema = schemaOf(name);
+    assert.equal(schema.$schema, 'http://json-schema.org/draft-07/schema#');
+    assert.equal(schema.$id, `https://github.com/github/gh-aw/schemas/${name}.schema.json`);
+    assert.match(schema.version, /^\d+\.\d+\.\d+$/);
+    assert.deepEqual(validateSchema(schema, defsOf(name)), [], `${name}.yaml validates`);
+  }
+});
+
+test('schemas validate: unknown or malformed fields in slis.yaml are rejected', () => {
+  const schema = schemaOf('slis');
+  const mutate = (fn) => { const d = structuredClone(defsOf('slis')); fn(d); return validateSchema(schema, d); };
+  assert.match(mutate((d) => { d.slis[0].extra = 1; })[0], /unknown field "extra"/);
+  assert.match(mutate((d) => { delete d.slis[0].slo; })[0], /missing "slo"/);
+  assert.match(mutate((d) => { d.slis[0].id = 'a1'; })[0], /must match/);
+  assert.match(mutate((d) => { d.slis[0].dir = 'up'; })[0], /must be one of/);
+  assert.match(mutate((d) => { d.slis.find((s) => s.informational).slo = 1; })[0], /not allowed/);
+  assert.match(mutate((d) => { d.slis.find((s) => s.alert?.min_jobs).alert.severity = 'fatal'; })[0], /must be one of/);
+  assert.match(mutate((d) => { delete d.slis.find((s) => s.alert?.min_jobs).alert.window; })[0], /needs "window"/);
+  assert.match(mutate((d) => { d.factors.availability.extra = 1; })[0], /unknown field/);
+});
+
+test('schemas validate: unknown or malformed fields in dashboards.yaml are rejected', () => {
+  const schema = schemaOf('dashboards');
+  const mutate = (fn) => { const d = structuredClone(defsOf('dashboards')); fn(d); return validateSchema(schema, d); };
+  assert.match(mutate((d) => { d.dashboards[0].extra = 1; })[0], /unknown field "extra"/);
+  assert.match(mutate((d) => { d.dashboards[1].panels[0].viz = 'gauge'; })[0], /must be one of/);
+  assert.match(mutate((d) => { d.dashboards[0].tier = 'peek'; })[0], /must be one of/);
+  assert.match(mutate((d) => { d.dashboards[1].variables.push('bogus'); })[0], /must be one of/);
+  assert.match(mutate((d) => { delete d.dashboards[1].panels[0].slis; })[0], /matches none/);
+  assert.match(mutate((d) => { d.dashboards[0].panels[1].w = 30; })[0], /must be <= 24/);
+});
+
+test('every field the loader accepts is declared in the schemas (and vice versa)', () => {
+  const slis = schemaOf('slis').definitions;
+  assert.deepEqual(Object.keys(slis.sli.properties).sort(), ['alert', 'amber', 'decimals', 'definition', 'dir', 'expr', 'factor', 'id', 'informational', 'integer', 'slo', 'suffix', 'title', 'unit']);
+  assert.deepEqual(Object.keys(slis.alert.properties).sort(), ['description', 'for', 'min_jobs', 'min_jobs_where', 'name', 'severity', 'summary', 'window']);
+  assert.deepEqual(Object.keys(slis.factor.properties).sort(), ['dashboard', 'happy', 'label']);
+  const dash = schemaOf('dashboards').definitions;
+  assert.deepEqual(Object.keys(dash.dashboard.properties).sort(), ['description', 'filters', 'panels', 'sections', 'tags', 'tier', 'title', 'uid', 'variables', 'window']);
+  assert.deepEqual(Object.keys(dash.panel.properties).sort(), [
+    'at', 'columns', 'decimals', 'filters', 'h', 'instant', 'link', 'mappings', 'max', 'min', 'note', 'overrides', 'question', 'slis', 'stack',
+    'targets', 'text_mode', 'threshold_base', 'thresholds', 'tier', 'title', 'transformations', 'unit', 'viz', 'w',
+  ]);
+});
+
+test('the loader rejects a definition that violates its schema even when the hand-written checks pass', () => {
+  const doc = readFileSync(join(DEFINITIONS_DIR, 'slis.yaml'), 'utf8').replace('    suffix: "×"', '    suffix: 5');
+  assert.throws(() => parseSlis(doc), /schema slis\.schema\.json/);
 });

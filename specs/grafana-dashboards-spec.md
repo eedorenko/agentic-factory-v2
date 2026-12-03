@@ -600,7 +600,7 @@ SLO thresholds in this version are defaults chosen without a measured baseline.
 
 ## 10. Compliance Testing
 
-Tests for the generator requirements (OBS-001 to OBS-031 and OBS-043) are implemented in the prototype (`observability/grafana/tools/`, run with `npm test`) and are ported to Go as part of the command. Tests for the command requirements (OBS-032 to OBS-042) and for the JSON Schema requirement (OBS-044) are planned and are implemented with the command. A traceability test fails if a requirement is missing from the checklist, or if a listed test no longer exists.
+Tests for the generator requirements (OBS-001 to OBS-031, OBS-043 and OBS-044) are implemented in the prototype (`observability/grafana/tools/`, run with `npm test`) and are ported to Go as part of the command. Tests for the command requirements (OBS-032 to OBS-042) are planned and are implemented with the command. A traceability test fails if a requirement is missing from the checklist, or if a listed test no longer exists.
 
 ### 10.1 Test Requirements
 
@@ -620,6 +620,7 @@ Tests for the generator requirements (OBS-001 to OBS-031 and OBS-043) are implem
 | T-OBS-012 | OBS-012 | Total tokens add cache writes, not cache reads | `total_tokens adds cache writes` |
 | T-OBS-013 | OBS-013 | Token types match the emitter | `token-type filters match the values gh-aw emits` |
 | T-OBS-026 | OBS-043 | Tier B ratios show no data while the metric is absent | `tier B ratio panels show no data` |
+| T-OBS-027 | OBS-044 | Definition files validate against the JSON Schemas, and the schemas reject unknown or malformed fields | `schemas validate the definition files` |
 | T-OBS-014 | OBS-014 | Fleet queries have no `$workflow` | `fleet queries carry no $workflow filter` |
 | T-OBS-015 | OBS-015 | Threshold steps put the SLO on the met side | `threshold steps colour the right side of the SLO` |
 | T-OBS-016 | OBS-016, OBS-017, OBS-031 | Glance banner and one stat per factor, linking to scan | `glance: telemetry banner plus five factor stat panels` |
@@ -681,7 +682,7 @@ OBS-027 to OBS-030 are verified by review: the generator imports no network or `
 | OBS-041 Import host, timeout, TLS and per-dashboard results | Planned (Go import test) | 1 | Required |
 | OBS-042 Verify semantics | Planned (Go import test) | 2 | Recommended |
 | OBS-043 Tier B ratios have no zero-fill | T-OBS-026 | 1 | Required |
-| OBS-044 JSON Schemas for definition files | Planned (Go validate test) | 1 | Required |
+| OBS-044 JSON Schemas for definition files | T-OBS-027 | 1 | Required |
 
 ---
 
@@ -793,7 +794,7 @@ Gaps found while designing the dashboards, checked against `specs/otel-observabi
 
 - Section 1.1 frames observability as two dimensions: measuring and monitoring (metrics), and troubleshooting (logs and traces). This specification covers monitoring only; glance, scan and commit are all monitoring tiers, and logs and traces are out of scope (section 1.2). This is why happiness factors, SLIs and SLOs are defined. Cites the Azure IoT Edge observability guidance.
 - Renamed the command group to `gh aw observability dashboards` (`generate`, `validate`, `import`), scoped by topic so that `gh aw observability logs`, `traces` and similar can be added later without breaking changes (section 8).
-- Added section 4.3 and requirement OBS-044: JSON Schemas (`slis.schema.json`, `dashboards.schema.json`) for the two definition files, used by `validate`. The prototype ships them in `observability/grafana/schemas/`; the prototype loader does not read them, and the Go `validate` command does (OBS-037).
+- Added section 4.3 and requirement OBS-044: JSON Schemas (`slis.schema.json`, `dashboards.schema.json`) for the two definition files, used by `validate`. The prototype ships them in `observability/grafana/schemas/` and its loader validates the definition files against them; the Go `validate` command does the same (OBS-037).
 
 ### Version 0.2.0 (Working Draft) — 2026-12-03
 

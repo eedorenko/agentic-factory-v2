@@ -30,7 +30,7 @@ definitions/slis.yaml            the SLI table (factor, PromQL template, SLO, am
 definitions/dashboards.yaml      dashboard structure: panels, order, links (declarative)
 definitions/README.md            the {{template}} vocabulary used by `expr` fields
 definitions/common.mjs           metric name map, labels, variables
-schemas/*.schema.json            JSON Schemas (Draft-07) for slis.yaml and dashboards.yaml, for editors and the future Go `validate`
+schemas/*.schema.json            JSON Schemas (Draft-07) for slis.yaml and dashboards.yaml, validated by the prototype loader; for editors and the Go `validate`
 dashboards/*.json                generated, importable into Grafana (do not edit by hand)
 alerts/alerts.rules.yml          generated Prometheus alert rules, one per breached SLO
 tools/generate.mjs               YAML definitions -> dashboards and alerts (`--check` fails when stale)
