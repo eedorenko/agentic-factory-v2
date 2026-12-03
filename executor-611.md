@@ -23,5 +23,5 @@ runs: 10
 - run 6: Mermaid diagram + quickstart.sh.
 - run 7: fixed 5 findings (57a16e6).
 - run 8: fixed reviewer's 3 Medium + 1 Low on 57a16e6 (per-cluster state, cmd-signature restart, 30d retention+PVC, guide:34 wording). npm test 76/76, shellcheck ok.
+- run 10: re-read reviews (latest COMMENT on 551924d, 0 open findings; Copilot's earlier findings all resolved). No APPROVED review; no code change; stayed dormant. Reviewer recommends closing #615/#616.
 - run 9: fixed teardown hint (--cluster) + ngrok authtoken wording; reviewer confirmed fc63475; #616 is a stale fallback PR (47b713e, conflicts) - human should close it.
-- run 10: reviewer reviewed head 551924d (0 open findings, COMMENT not APPROVE). No code change. Dormant awaiting human clean-cluster run + sign-off; #615/#616/#617 stale PRs should be closed by human.
