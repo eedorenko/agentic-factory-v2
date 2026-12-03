@@ -4,7 +4,7 @@ issue: #598
 branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics (origin head 3d7c8a90 = fallback #618 merged, contains YAML refactor cff7751c)
 pr: #608 (title "[Executor #598] ..." so the push tool accepts it)
 phase: verification / maintainer-feedback refactor delivered
-checkpoint: Run 28. #620 now MERGED into #608 branch (head 25dc628b). Verified: spec has section 8 (gh aw observability, experimental), 1.2 exclusion gone, 173 tests pass, --check clean, PR body current (OBS-001..043). Asked @reviewer to re-review 25dc628b and @eedorenko to confirm keeping b17fc4a code fix + run k3d live check + close fallbacks #615/616/618/619/620. When reviewer APPROVED: merge_pr(608) + @executor comment; then Run B (Testing -> Done).
+checkpoint: Run 28. Fallback #620 merged into #608 branch (head 25dc628b, spec v0.2.0 incl. section 8, OBS-001..043, 173 tests, --check clean, PR body already current). Waiting for @reviewer re-review at 25dc628b; none APPROVED yet (latest reviews COMMENTED; reviewer's REQUEST_CHANGES was a comment). When APPROVED review exists: merge_pr(608) + @executor comment; then Run B (Testing -> Done). Human k3d live check pending.
 runs: 28
 
 # Understanding
@@ -36,7 +36,7 @@ Remaining: re-review, human live check, merge flow.
 
 # Run log
 
-- Run 28: triggered by reviewer comment on stale b17fc4a; head already 25dc628b with spec v0.2.0; verified, no code change, requested re-review.
+- Run 28: trigger #620 merged; verified head 25dc628b (173 tests, --check clean, spec has section 8); asked @reviewer to re-review.
 - Run 27: triggered on #619 (stale fallback); no code change; asked human to merge #620 / close #619.
 - Run 26: reviewer findings fixed (ratio_strict for Tier B credits; PR body rewritten); commit b17fc4a9; 173 tests.
 - Run 25 (PR #618 merged trigger): confirmed #618 was a fallback merged into #608 branch, not main; verified tests; no APPROVED review yet; status comment posted.
