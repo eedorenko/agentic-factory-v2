@@ -5,14 +5,56 @@ description: End-to-end guide from observability.otlp to working SLO dashboards,
 
 The [OpenTelemetry reference](/gh-aw/reference/open-telemetry/) shows how to point a workflow at an OTLP endpoint. This guide covers what comes next: run a collector, get gh-aw metrics into Prometheus, import dashboards, and know what "healthy" looks like.
 
-```text
-gh-aw job (end of each job)
-   -- OTLP/HTTP, delta temporality, POST <endpoint>/v1/metrics -->
-OpenTelemetry Collector  [otlp receiver -> delta_to_cumulative -> prometheus exporter :8889]
-   <-- scrape (ServiceMonitor) --  Prometheus  <-- queries --  Grafana (7 dashboards + alert rules)
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph GH["GitHub Actions runners"]
+        W["gh-aw workflows<br/>(OTLP metrics, delta temporality)"]
+    end
+    subgraph K8S["Kubernetes cluster"]
+        C["OTEL Collector<br/>otlp receiver → delta_to_cumulative → prometheus exporter"]
+        SM["ServiceMonitor"]
+        P["Prometheus"]
+        G["Grafana<br/>7 SLO dashboards"]
+    end
+    W -- "OTLP/HTTP :4318 (gh-aw default)<br/>OTLP gRPC :4317 (also accepted)" --> C
+    SM -. "tells Prometheus where to scrape" .-> P
+    P -- "scrape :8889 /metrics" --> C
+    G -- "PromQL queries (Prometheus :9090)" --> P
+    U(("You")) -- "browser :3000" --> G
 ```
 
+1. gh-aw workflows emit OTLP metrics at the end of each job. gh-aw posts OTLP/HTTP to `<endpoint>/v1/metrics` (port 4318); the collector also accepts OTLP gRPC on 4317.
+2. The OpenTelemetry Collector runs the `delta_to_cumulative` processor (gh-aw emits delta temporality) and exposes a Prometheus exporter on port 8889.
+3. The ServiceMonitor tells Prometheus to scrape the exporter's `/metrics` endpoint.
+4. Prometheus scrapes the exporter every 30s.
+5. Grafana queries Prometheus (Grafana serves on container port 3000; the quickstart forwards it to `localhost:3000`) and renders the seven SLO dashboards.
+
+> **Fast path.** `observability/quickstart.sh` automates sections 2 to 4 on a local k3d or kind cluster. See [Quickstart script](#quickstart-script) below, or follow the manual steps to understand each piece.
+
 > **Validation status.** The metric names, labels and temporality below are checked against the gh-aw sources in this repository (`actions/setup/js/otlp_metrics.cjs`, `specs/otel-observability-spec.md`, the OpenTelemetry reference) and against the dashboard toolkit's unit tests. The collector manifest and the steps in sections 2 and 3 have **not** been run end to end on a clean cluster by the author of this guide. Treat that as an open review item (see [Open items](#open-items)).
+
+## Quickstart script
+
+`observability/quickstart.sh` runs the whole guide on a local, disposable cluster with one command. It needs `docker` (running), `kubectl`, `helm`, `jq`, `curl`, `k3d` or `kind`, and `ngrok` with an authtoken configured, and it checks for all of them up front. It also needs the dashboard toolkit (`observability/grafana/`), which is on the #608 branch until it merges (see section 4).
+
+```bash
+observability/quickstart.sh            # create or update everything
+observability/quickstart.sh --destroy  # delete the cluster, stop ngrok and port-forwards
+```
+
+It is idempotent: re-running reuses the existing cluster, upgrades the Helm release, re-applies manifests and restarts only the background processes that died. Steps:
+
+1. Reuse a k3d or kind cluster named `gh-aw-quickstart`, or create one (k3d preferred).
+2. Install kube-prometheus-stack with Helm (release `kube-prometheus-stack`, namespace `monitoring`, Alertmanager off).
+3. Apply `observability/collector/otel-collector.yaml` (section 2).
+4. Start the synthetic seeder as a Deployment with its own ServiceMonitor, so dashboards show data immediately (skip with `--no-seed`).
+5. Port-forward Grafana to `localhost:3000` and import the seven dashboards through the Grafana API (section 4).
+6. Port-forward the collector's OTLP/HTTP port and open an ngrok tunnel to it, protected with generated basic-auth credentials (skip with `--no-ngrok`).
+7. Print the Grafana URL and login, and the `GH_AW_OTEL_ENDPOINT` / `GH_AW_OTEL_AUTHORIZATION` values plus the `observability.otlp` frontmatter to use.
+
+The quickstart cluster is for evaluation only. The seeder's synthetic series are counted by the dashboards and alerts alongside real telemetry (see section 6), and the ngrok URL changes whenever the tunnel restarts. For a real deployment, follow the manual sections and use a TLS ingress. The script has not yet been run end to end; see [Open items](#open-items).
 
 ## 1. Prerequisites
 
@@ -240,4 +282,5 @@ With `resource_constant_labels` you also get `gh_aw_repository`, `github_event_n
 
 - **Clean-cluster test (acceptance criterion).** Someone with cluster access must run sections 2 to 4 from scratch and record the result. Confirm the delta-to-cumulative processor name for the collector image used, the ServiceMonitor selector, and that the dashboards show data after a real run.
 - **`gen_ai.invoke_agent.duration`.** Confirm whether it appears in real Prometheus data (section 7, item 6).
+- **Quickstart script.** `observability/quickstart.sh` passed `bash -n` and `shellcheck`, but has not been run against a real cluster or ngrok account. Run it once on a clean machine and record the result.
 - **Dashboard toolkit.** Section 4 depends on eedorenko/agentic-factory-v2#608, which is still open.
