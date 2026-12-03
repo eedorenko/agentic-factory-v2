@@ -279,6 +279,7 @@ An `expr` is PromQL text with `{{function arg ...}}` calls. Calls nest. Argument
 | `{{active_workflows window=W}}` | Number of workflows with at least one job in the window |
 | `{{otlp_failures [default_window=W]}}` | OTLP export failures (never workflow-scoped) |
 | `{{ratio NUM DEN}}` | `NUM / DEN` (OBS-011) |
+| `{{ratio_strict NUM DEN}}` | `NUM / DEN` with no value when `DEN` is 0 or `NUM` is absent; for Tier B numerators (OBS-043) |
 | `{{or_zero EXPR}}` | `EXPR or vector(0)` at fleet scope, so "series absent" counts as 0 events |
 | `{{round EXPR}}` | `round(EXPR)` |
 | `{{per_hour EXPR}}` | `EXPR * 3600`, for per-second rates |
