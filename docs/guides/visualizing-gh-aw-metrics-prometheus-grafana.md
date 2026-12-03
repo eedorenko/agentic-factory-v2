@@ -178,10 +178,10 @@ Run these from the repository root with Node.js, on a checkout that contains the
 
   ```bash
   GRAFANA_URL=https://<host> GRAFANA_TOKEN=<service-account-token> PROM_DS_UID=<datasource-uid> \
-    node observability/grafana/tools/smoke-test.mjs
+    node observability/grafana/tools/smoke-test.mjs --no-import
   ```
 
-  By default it imports the dashboards into a "gh-aw (test)" folder (see the warning above), runs every panel and variable query, and prints `OK`, `NO DATA` or `ERROR` per query, then checks which expected metric names exist. It exits non-zero on any `ERROR`. `NO DATA` is expected for Tier B panels. It verifies that queries run, not how panels look; check layout in the Grafana UI.
+  For a disposable Grafana only, omit `--no-import` to let the script import the dashboards into a "gh-aw (test)" folder first (see the warning above). Either way it runs every panel and variable query, and prints `OK`, `NO DATA` or `ERROR` per query, then checks which expected metric names exist. It exits non-zero on any `ERROR`. `NO DATA` is expected for Tier B panels. It verifies that queries run, not how panels look; check layout in the Grafana UI.
 
 ## 7. Metric reference
 
