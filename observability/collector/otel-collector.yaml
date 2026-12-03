@@ -21,13 +21,18 @@ data:
 
     processors:
       # gh-aw emits DELTA temporality; the Prometheus exporter needs CUMULATIVE.
-      # Confirmed as `delta_to_cumulative` on otelcol-contrib v0.164.0; older builds
-      # name it `deltatocumulative`. Use whichever your image accepts (see the guide).
+      # `delta_to_cumulative` is the canonical component type; `deltatocumulative` is its
+      # deprecated alias, which older builds may require (see the guide).
       delta_to_cumulative:
         max_stale: 180m   # keep >= metric_expiration; see the guide
       batch: {}
 
     exporters:
+      # gh-aw also sends traces (and may send logs) to the same endpoint. This example is
+      # metrics-only, so discard them; otherwise /v1/traces returns 404 and the failures are
+      # counted in gh_aw_otlp_export_failures_total, tripping the A4 telemetry-health gate.
+      # Replace `nop` with a real exporter (for example Tempo) to keep traces.
+      nop: {}
       prometheus:
         endpoint: 0.0.0.0:8889
         metric_expiration: 180m        # default 5m; runs are sporadic, so series must outlive the gaps
@@ -40,6 +45,12 @@ data:
           receivers: [otlp]
           processors: [delta_to_cumulative, batch]
           exporters: [prometheus]
+        traces:
+          receivers: [otlp]
+          exporters: [nop]
+        logs:
+          receivers: [otlp]
+          exporters: [nop]
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -50,6 +61,8 @@ metadata:
     app: otel-collector
 spec:
   replicas: 1   # delta_to_cumulative keeps state in memory; do not scale out without sticky routing
+  strategy:
+    type: Recreate   # RollingUpdate would briefly run two collectors with independent state
   selector:
     matchLabels:
       app: otel-collector

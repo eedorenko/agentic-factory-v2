@@ -65,9 +65,10 @@ exporters:
 
 The gh-aw spec (section 11.5) requires all built-in counters and histograms to use delta temporality, and `otlp_metrics.cjs` sets `aggregationTemporality: 1` (DELTA). Each job reports only what happened during that job. The Prometheus exporter exposes cumulative series. Without a conversion step, `rate()` and `increase()` return wrong values and the exporter can log "Misaligned starting timestamps". The processor sums deltas into a running total per series.
 
-- **Processor name.** The component is `deltatocumulative` in the collector-contrib source and registry. Earlier testing recorded in #609 and #608 accepted `delta_to_cumulative` on `otelcol-contrib` v0.164.0. If the collector refuses to start with "unknown processor", try the other spelling.
+- **Processor name.** The canonical component type is `delta_to_cumulative`; `deltatocumulative` is its deprecated alias (see `processor/deltatocumulativeprocessor/metadata.yaml` in collector-contrib). The manifest uses the canonical name. Older builds that predate the rename only accept `deltatocumulative`, so if the collector refuses to start with "unknown processor", try the other spelling.
 - **`max_stale`.** The processor forgets a series that sends no data for `max_stale` (default 5 minutes) and starts its running total again from the next delta. With sporadic runs that means totals restart between runs. Keep `max_stale` at least as long as `metric_expiration`. Prometheus handles a total that drops as a counter reset.
-- **Replicas.** Conversion state lives in memory, so run one replica (or route each series to one replica). A restart resets totals, which Prometheus treats as a normal counter reset.
+- **Replicas.** Conversion state lives in memory, so run one replica (or route each series to one replica). The manifest also sets the Deployment strategy to `Recreate`: the default `RollingUpdate` surges a second pod during a rollout, and requests split across two collectors would each accumulate only part of the deltas. A restart resets totals, which Prometheus treats as a normal counter reset.
+- **Traces and logs.** gh-aw sends traces to the same endpoint (`/v1/traces`) as metrics. The manifest routes traces and logs to the `nop` exporter so the receiver accepts and discards them. Without those pipelines the receiver returns 404 for traces, the failed exports are counted in `gh_aw_otlp_export_failures_total`, and the A4 telemetry-health gate reports failures even though metrics arrive. Swap `nop` for a real exporter if you want to keep traces.
 - **First observation.** A new series starts at the first delta, so `increase()` cannot see the increment that created the series. Expect a one-run undercount for brand-new label sets.
 
 ### `metric_expiration`: runs are sporadic
@@ -111,14 +112,15 @@ gh-aw attaches `gh-aw.repository`, `gh-aw.engine.id`, `gh-aw.workflow.name`, `gi
 | Collector receives data but `/metrics` is empty | No job finished since the collector started, or metrics are disabled | Confirm `GH_AW_OTEL_METRICS` is not `false`; run another job. |
 | Series appear then vanish between runs | `metric_expiration` too short | Raise it (section 2). |
 | `rate()` or `increase()` is wrong or empty | Missing `delta_to_cumulative` | Add the processor to the metrics pipeline. |
-| Collector exits with "unknown processor" | Processor name differs by build | Use `deltatocumulative` or `delta_to_cumulative` (section 2). |
+| Collector exits with "unknown processor" | Older build that only knows the deprecated alias | Try `deltatocumulative`, or upgrade the image (section 2). |
+| `gh_aw_otlp_export_failures_total` rises but metrics arrive | Traces posted to a receiver with no traces pipeline (404) | Keep the `traces` and `logs` pipelines from the manifest (section 2). |
 | Target is `DOWN` or absent | ServiceMonitor label mismatch | Make `release:` match your Prometheus `serviceMonitorSelector`; check the Service port name is `prom`. |
 | Panels count twice | Query used alias series | Use only the canonical series in [section 7](#7-metric-reference). |
 | `gen_ai_invoke_agent_duration_seconds_*` is empty | Not emitted by gh-aw today | See [section 7](#metric-naming-discrepancies). |
 
 ## 4. Import the dashboards
 
-The dashboard toolkit lives under `observability/grafana/` (contributed in eedorenko/agentic-factory-v2#608; until it merges, use the `executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics` branch). It provides seven dashboards organised **glance -> scan -> commit**:
+The dashboard toolkit lives under `observability/grafana/` in eedorenko/agentic-factory-v2#608. **It is not part of this branch**: until #608 merges, check out the `executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics` branch to follow this section and section 6. It provides seven dashboards organised **glance -> scan -> commit**:
 
 | Tier | Dashboard | Question it answers |
 | --- | --- | --- |
@@ -167,19 +169,19 @@ Gauge colours: green is comfortable, yellow is approaching the SLO, red is breac
 
 ## 6. Development workflow
 
-Run these from the repository root with Node.js.
+Run these from the repository root with Node.js, on a checkout that contains the dashboard toolkit (the #608 branch until it merges, see section 4). The commands below do not exist on a branch without `observability/grafana/`.
 
 - **Customize dashboards.** Edit `observability/grafana/definitions/*.mjs` (never the generated JSON), then `node observability/grafana/tools/generate.mjs`. `node observability/grafana/tools/generate.mjs --check` fails when the committed dashboards or alerts are stale.
 - **Tests.** `npm test` checks generated output freshness, SLI table coherence, panel traceability, schema rules and that every PromQL metric name is a known canonical series.
-- **Synthetic data.** To try the dashboards without live runs, run `node observability/grafana/tools/seed-metrics.mjs [--port 9101]` and add a Prometheus scrape job for `<host>:9101/metrics`. The data is synthetic, so use a separate Prometheus job label and never mix it with real analysis.
-- **Smoke test.** Against a live Grafana and Prometheus:
+- **Synthetic data.** To try the dashboards without live runs, run `node observability/grafana/tools/seed-metrics.mjs [--port 9101]` and scrape `<host>:9101/metrics`. Do **not** add that scrape job to the Prometheus that serves your real SLOs and alerts: the dashboard and alert queries aggregate across all series and do not filter on the scrape `job` label, so synthetic runs and tokens would be counted as real. Use a separate, disposable Prometheus instance and a Grafana data source that points at it.
+- **Smoke test.** Against a live Grafana and Prometheus. Without `--no-import` the script imports the dashboards with their original uids and `overwrite: true`. Grafana uids are organisation-wide, so the "gh-aw (test)" folder does not isolate them: an import would overwrite and move any existing dashboards with those uids, including local customisations. Run the default import mode only against a disposable Grafana. Against a live installation, pass `--no-import` (it runs the queries against the dashboards already imported):
 
   ```bash
   GRAFANA_URL=https://<host> GRAFANA_TOKEN=<service-account-token> PROM_DS_UID=<datasource-uid> \
     node observability/grafana/tools/smoke-test.mjs
   ```
 
-  It imports the dashboards into a "gh-aw (test)" folder, runs every panel and variable query, and prints `OK`, `NO DATA` or `ERROR` per query, then checks which expected metric names exist. It exits non-zero on any `ERROR`. `NO DATA` is expected for Tier B panels. It verifies that queries run, not how panels look; check layout in the Grafana UI.
+  By default it imports the dashboards into a "gh-aw (test)" folder (see the warning above), runs every panel and variable query, and prints `OK`, `NO DATA` or `ERROR` per query, then checks which expected metric names exist. It exits non-zero on any `ERROR`. `NO DATA` is expected for Tier B panels. It verifies that queries run, not how panels look; check layout in the Grafana UI.
 
 ## 7. Metric reference
 
@@ -203,7 +205,7 @@ Histograms use the default explicit buckets `1, 5, 15, 30, 60, 120, 300, 600, 18
 
 ### Metric naming discrepancies
 
-1. **Tokens are one metric with a type label, not four metrics.** gh-aw emits `gen_ai.client.token.usage` with attribute `gen_ai.token.type`, which becomes `gen_ai_client_token_usage_total{gen_ai_token_type="input"}`. There are no `gen_ai_client_inference_usage_*_tokens_total` series. (The reference page in current gh-aw sources lists the right metric name. The `inference.usage` names came from earlier docs and dashboard assumptions, see #609.)
+1. **Tokens are one metric with a type label, not four metrics.** gh-aw emits `gen_ai.client.token.usage` with attribute `gen_ai.token.type`, which becomes `gen_ai_client_token_usage_total{gen_ai_token_type="input"}`. There are no `gen_ai_client_inference_usage_*_tokens_total` series. (The reference page in current gh-aw sources lists the right metric name. The `inference.usage` names came from earlier docs and dashboard assumptions.)
 2. **Cache token type values are `input_cache_read` and `input_cache_write`**, not `cache_read` and `cache_write`. A filter on the shorter names matches nothing and silently hides cache usage.
 3. **Compatibility aliases duplicate the data.** The exporter also emits `gh_aw.run.duration`, `gh_aw.run.errors`, `gh_aw.tokens.{input,output,cache_read,cache_write}` and `gh_aw.safe_outputs` with the same values. Summing an alias with its canonical metric double-counts. Query one family only. `gh_aw.run.*` also uses the run result rather than the job result, so it is not interchangeable with `gh_aw.job.*`.
 4. **Output items are `gh_aw.workflow.output.items`** (dot between `output` and `items`), giving `gh_aw_workflow_output_items_total`.
