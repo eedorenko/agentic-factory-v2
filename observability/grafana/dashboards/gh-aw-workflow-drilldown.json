@@ -1,7 +1,7 @@
 {
   "uid": "gh-aw-workflow-drilldown",
   "title": "gh-aw / Workflow Drilldown",
-  "description": "Commit: why is this workflow violating an SLO? Pick a workflow, job and model; links out to its GitHub Actions run list for run-level root cause.",
+  "description": "Commit: which job or model is behind this workflow's SLO violation? Pick a workflow, job and model; links out to its GitHub Actions run list for run-level detail.",
   "tags": [
     "gh-aw",
     "otel",

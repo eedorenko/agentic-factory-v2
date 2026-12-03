@@ -372,7 +372,7 @@ For a `min` SLI the base colour is red, with an orange step at `amber` (when def
 |------|-----------------|----------|
 | Glance | `gh-aw-slo-overview` | Is the fleet meeting expectations right now, and which factor is not? |
 | Scan | `gh-aw-slo-availability`, `-responsiveness`, `-throughput`, `-quality`, `-cost` | Which workflows violate this SLO, and since when? |
-| Commit | `gh-aw-workflow-drilldown` | Why is this workflow violating the SLO? |
+| Commit | `gh-aw-workflow-drilldown` | Which job or model is behind this workflow's SLO violation? |
 
 ### 6.2 Happiness Factors, SLIs and SLOs
 
