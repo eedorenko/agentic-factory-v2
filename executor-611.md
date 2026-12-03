@@ -23,3 +23,4 @@ runs: 8
 - run 6: Mermaid diagram + quickstart.sh.
 - run 7: fixed 5 findings (57a16e6).
 - run 8: fixed reviewer's 3 Medium + 1 Low on 57a16e6 (per-cluster state, cmd-signature restart, 30d retention+PVC, guide:34 wording). npm test 76/76, shellcheck ok.
+- run 9: fixed reviewer Low (guide:40 ngrok authtoken wording). Reviewer verdict on fc63475 is COMMENT (no Critical/High/Medium blocking); awaiting human clean-cluster sign-off. Still no APPROVED review -> do not merge.
