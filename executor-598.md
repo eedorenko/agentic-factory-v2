@@ -3,9 +3,9 @@
 issue: #598
 branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics (origin head 3d7c8a90 = fallback #618 merged, contains YAML refactor cff7751c)
 pr: #608 (title "[Executor #598] ..." so the push tool accepts it)
-phase: verification / maintainer-feedback refactor delivered
-checkpoint: Run 28. Fallback #620 merged into #608 branch (head 25dc628b, spec v0.2.0 incl. section 8, OBS-001..043, 173 tests, --check clean, PR body already current). Waiting for @reviewer re-review at 25dc628b; none APPROVED yet (latest reviews COMMENTED; reviewer's REQUEST_CHANGES was a comment). When APPROVED review exists: merge_pr(608) + @executor comment; then Run B (Testing -> Done). Human k3d live check pending.
-runs: 28
+phase: verification / spec v0.3.0 delivered
+checkpoint: Run 29. Owner's 3 spec changes pushed (commit c6da8dca on #608 branch, base 415a8c72): sec 1.1 monitoring+troubleshooting framing, command renamed `gh aw observability dashboards generate|validate|import`, JSON Schemas in observability/grafana/schemas/ (OBS-044, sec 4.3, T-OBS-027), loader runs checkSchema (schema-lite.mjs) as a backstop after hand checks. 181 tests, --check clean, PR body updated. Waiting for owner to review spec / k3d live check / approval; if an APPROVED review exists then merge_pr(608).
+runs: 29
 
 # Understanding
 
@@ -19,6 +19,8 @@ runs: 28
 - promql-parser venv at /tmp/gh-aw/agent/v (ephemeral); all 101 queries parse.
 
 # Plan
+
+Run 29: schemas added (slis.schema.json, dashboards.schema.json; $id https://github.com/github/gh-aw/schemas/<name>.schema.json). Schema check runs LAST in parseSlis/parseDashboards so friendly errors win. tools/schema-lite.mjs is a draft-07 subset checker (no deps). Spec test needles: 'schemas validate the definition files'. Owner's gh-aw convention: schemas go:embed, Draft-07.
 
 Done run 24: YAML refactor, templates, spec rewrite, tests, regenerated output (semantically identical queries; changed: C2 suffix/decimals fix, matcher order/commas, ratio shape in drilldown, ASCII punctuation in descriptions), README fixes.
 Remaining: re-review, human live check, merge flow.
@@ -36,6 +38,7 @@ Remaining: re-review, human live check, merge flow.
 
 # Run log
 
+- Run 29: owner's 3 spec changes (framing, dashboards command scope, JSON Schemas) pushed; 181 tests; PR body updated.
 - Run 28: trigger #620 merged; verified head 25dc628b (173 tests, --check clean, spec has section 8); asked @reviewer to re-review.
 - Run 27: triggered on #619 (stale fallback); no code change; asked human to merge #620 / close #619.
 - Run 26: reviewer findings fixed (ratio_strict for Tier B credits; PR body rewritten); commit b17fc4a9; 173 tests.
