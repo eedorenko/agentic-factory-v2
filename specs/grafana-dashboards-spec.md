@@ -7,7 +7,7 @@ sidebar:
 
 # Grafana Dashboards for gh-aw OTEL Metrics Specification
 
-**Version**: 0.1.0
+**Version**: 0.2.0
 **Status**: Working Draft
 **Latest Version**: https://github.com/github/gh-aw/blob/main/specs/grafana-dashboards-spec.md
 **Editors**: GitHub gh-aw Team (GitHub, Inc.)
@@ -17,13 +17,15 @@ sidebar:
 
 ## Abstract
 
-This specification defines how GitHub Agentic Workflows (gh-aw) operators observe a fleet of agentic workflows with Grafana. It defines a declarative data model, in two YAML files, for service level indicators (SLIs), service level objectives (SLOs), dashboards and alert rules. It also defines the processing model that turns those files into importable Grafana dashboard JSON and Prometheus alert rules, and the three-tier dashboard structure (glance, scan, commit) that the generator produces.
+This specification defines how GitHub Agentic Workflows (gh-aw) operators observe a fleet of agentic workflows with Grafana. It defines a declarative data model, in two YAML files, for service level indicators (SLIs), service level objectives (SLOs), dashboards and alert rules. It also defines the processing model that turns those files into importable Grafana dashboard JSON and Prometheus alert rules, and the three-tier dashboard structure (glance, scan, commit) that the generator produces. It defines the experimental `gh aw observability` command (`generate`, `validate`, `import`) that runs the processing model and publishes the result to Grafana.
 
 Dashboards start from what the consumers of gh-aw workflows expect (happiness factors) rather than from the list of available metrics. Every panel traces to a happiness factor, an SLI and an SLO. The source metrics are those emitted by gh-aw as OpenTelemetry metrics (`specs/otel-observability-spec.md`) and exported to Prometheus.
 
 ## Status of This Document
 
-This is a Working Draft. It describes the dashboards contributed to `github/gh-aw` and the generator that builds them, and it is expected to change with maintainer feedback and with operational experience. SLO thresholds in this version are initial defaults chosen without a measured baseline (see OBS-030). The generator is a Node.js script today; a future `gh aw observability` CLI subcommand is expected to read the same YAML definition files (see section 5.1).
+This is a Working Draft proposed to the `github/gh-aw` maintainers for review before implementation in gh-aw. It is self-contained: the data model, template vocabulary, source metrics, dashboards, alert rules, command line interface and compliance tests are all defined in this document. It is expected to change with maintainer feedback and with operational experience.
+
+The `gh aw observability` command (section 8) is a core deliverable of this proposal, not a later phase, and it is **experimental**: its flags, output and the definition schema may change without notice until the experimental marker is removed. A Node.js prototype in the contributing repository (`observability/grafana/tools/`) exists only as the reference oracle whose output the Go implementation is compared with (OBS-034); it is not proposed for inclusion in gh-aw. SLO thresholds in this version are initial defaults chosen without a measured baseline (see OBS-030).
 
 **Governance**: This specification is maintained by the GitHub gh-aw Team. Feedback and errata should be submitted as issues to the `github/gh-aw` repository.
 
@@ -38,10 +40,13 @@ This is a Working Draft. It describes the dashboards contributed to `github/gh-a
 5. [Processing Model](#5-processing-model)
 6. [Dashboard Specification](#6-dashboard-specification)
 7. [Alert Rules](#7-alert-rules)
-8. [Security Considerations](#8-security-considerations)
-9. [Compliance Testing](#9-compliance-testing)
-10. [References](#10-references)
-11. [Change Log](#change-log)
+8. [Command Line Interface](#8-command-line-interface)
+9. [Security Considerations](#9-security-considerations)
+10. [Compliance Testing](#10-compliance-testing)
+11. [References](#11-references)
+- [Appendix A: Source Metrics](#appendix-a-source-metrics)
+- [Appendix B: Proposed Upstream Metric Changes](#appendix-b-proposed-upstream-metric-changes)
+- [Change Log](#change-log)
 
 ---
 
@@ -61,20 +66,22 @@ This specification applies the SLO/SLI methodology, glance, scan and commit, to 
 
 This specification covers:
 
-- The SLI definition file (`definitions/slis.yaml`) and the dashboard definition file (`definitions/dashboards.yaml`)
+- The SLI definition file (`slis.yaml`) and the dashboard definition file (`dashboards.yaml`)
 - The PromQL template vocabulary used by SLI and panel expressions
 - The generator that produces Grafana dashboard JSON (schema 39) and Prometheus alert rules
 - The structure, panels, variables and links of the seven generated dashboards
 - The generated alert rules
+- The experimental `gh aw observability` command: `generate`, `validate` and `import` (section 8)
+- The source metrics the dashboards consume (Appendix A) and the upstream metric gaps found (Appendix B)
 - Conformance requirements and test procedures
 
 This specification does NOT cover:
 
 - The emission of metrics by gh-aw (see `specs/otel-observability-spec.md`)
-- The OpenTelemetry collector or Prometheus deployment, beyond the prerequisites in section 8.3
+- The OpenTelemetry collector or Prometheus deployment, beyond the prerequisites in section 9.3
 - Log and trace dashboards (only metrics are covered)
-- Signals that are not OpenTelemetry metrics, such as issue-board dwell time or rework cycles (see `observability/grafana/METRICS-PROPOSAL.md`)
-- The `gh aw observability` CLI (a separate, later phase)
+- Signals that are not OpenTelemetry metrics, such as issue-board dwell time or rework cycles (Appendix B)
+- Provisioning Grafana, its data sources or its authentication
 
 ### 1.3 Design Goals
 
@@ -90,10 +97,11 @@ This specification does NOT cover:
 
 ### 2.1 Conformance Classes
 
-This specification defines two conformance classes:
+This specification defines three conformance classes:
 
 - A **conforming definition set** is a pair of YAML files (`slis.yaml`, `dashboards.yaml`) that satisfies the requirements of section 4.
-- A **conforming generator** reads a conforming definition set and satisfies the requirements of sections 5 to 8. The generated dashboards and alert rules MUST satisfy sections 6 and 7.
+- A **conforming generator** reads a conforming definition set and satisfies the requirements of sections 5 to 7 and 9. The generated dashboards and alert rules MUST satisfy sections 6 and 7.
+- A **conforming command** is an implementation of `gh aw observability` that satisfies section 8 and uses a conforming generator.
 
 ### 2.2 Requirements Notation
 
@@ -134,11 +142,15 @@ Normative requirements are additionally identified by a short requirement code o
 
 **Definition set**: `slis.yaml` and `dashboards.yaml` together.
 
+**Output directory**: The directory `gh aw observability generate` writes to; it holds `dashboards/*.json` and `alerts/alerts.rules.yml`.
+
+**Experimental**: A command or feature whose interface may change or be removed without a deprecation period (section 8.1).
+
 ---
 
 ## 4. Data Model
 
-Both files are YAML documents. Unknown fields at any level MUST be rejected (OBS-001). The files live in `observability/grafana/definitions/`.
+Both files are YAML documents. Unknown fields at any level MUST be rejected (OBS-001). In the gh-aw repository the default definition set is embedded in the `gh` extension and can be exported with `gh aw observability generate --init-definitions <dir>` (section 8.2); a user-supplied set is read from the directory given by `--definitions`.
 
 ### 4.1 SLI Definition File (`slis.yaml`)
 
@@ -231,19 +243,53 @@ dashboards:
 
 ## 5. Processing Model
 
-The generator reads the definition set and writes one JSON file per dashboard to `dashboards/` and one Prometheus rule file to `alerts/alerts.rules.yml`.
+The generator reads the definition set and writes one JSON file per dashboard to `dashboards/` and one Prometheus rule file to `alerts/alerts.rules.yml` in the output directory.
 
 ### 5.1 Stages
 
-1. **Parse**: both YAML files are parsed as data. The reference generator uses a small dependency-free parser for the YAML subset the files use; any YAML 1.2 parser yields the same data.
+1. **Parse**: both YAML files are parsed as data (any YAML 1.2 parser yields the same data).
 2. **Validate**: the requirements of section 4 are checked. The first error aborts generation with the file, the SLI or panel, and the problem.
 3. **Expand**: template calls are expanded (section 5.2).
 4. **Build**: panels are derived or taken as written (section 5.3), laid out and rendered as Grafana JSON (section 5.4). Alert rules are rendered (section 7).
-5. **Write or check**: files are written, or with `--check` compared with the committed files; a difference fails the run (OBS-010).
+5. **Write or check**: files are written, or with `--check` compared with the files already on disk; a difference fails the run (OBS-010).
+
+The `gh aw observability` command (section 8) runs stages 1 to 2 for `validate`, 1 to 5 for `generate`, and publishes the stage 4 output for `import`.
 
 ### 5.2 Template Expansion
 
-An `expr` is PromQL text with `{{function arg ...}}` calls. Calls nest. Arguments are whitespace-separated and are a label matcher or option (`key=value`, `key!=value`), a nested call, or a quoted PromQL fragment (`"{{jobs window=7d}} / 7"`). The function vocabulary and its option names are defined in `observability/grafana/definitions/README.md`.
+An `expr` is PromQL text with `{{function arg ...}}` calls. Calls nest. Arguments are whitespace-separated and are a label matcher or option (`key=value`, `key!=value`), a nested call, or a quoted PromQL fragment (`"{{jobs window=7d}} / 7"`).
+
+**Names.** Label names usable in matchers are `workflow`, `job`, `engine`, `model`, `result`, `tool_status`, `output_type`, `error_type`, `token_type` and `le`; each maps to a Prometheus label (Appendix A.2). Metric keys are the keys of Appendix A.1.
+
+**Shared options** of the series functions: `window=W` (a range such as `6h`, `$slo_window` or `$__range`), `by=a,b` (group by these labels; `by=none` forces one value) and `fn=rate` (use `rate()` over `$__rate_interval` instead of `increase()`).
+
+**Function vocabulary.** Unknown functions MUST fail generation (OBS-009).
+
+| Function | Expands to |
+|----------|------------|
+| `{{series KEY [_suffix] [matchers] [options]}}` | A summed counter delta or rate for the metric `KEY`; `_suffix` selects `_count`, `_bucket` or `_sum` of a histogram |
+| `{{jobs [matchers] [options]}}` | Job completions (`gh_aw_job_duration_seconds_count`) |
+| `{{outputs [type=T] [options]}}` | Safe-output items; `type` is the safe-output type |
+| `{{tool_calls [status=ok] [options]}}` | Tool calls; `status` is `ok` or `error` |
+| `{{tokens type=T [options]}}` | Tokens of one type: `input`, `output`, `cache_read`, `cache_write` |
+| `{{total_tokens [window=W] [by=...]}}` | `input + output + cache_write` (OBS-012) |
+| `{{non_cache_input [fn=rate] [window=W]}}` | `input - cache_read`, floored at 0 |
+| `{{cost [fn=rate] [window=W]}}` | Estimated USD from the `$price_*` variables (per 1M tokens); per hour with `fn=rate` |
+| `{{quantile PHI [metric=M] [fn=rate] [window=W] [by=...] [matchers]}}` | `histogram_quantile` over a histogram (`jobDuration` by default, also `agentDuration`, `agentTurns`) |
+| `{{active_workflows window=W}}` | Number of workflows with at least one job in the window |
+| `{{otlp_failures [default_window=W]}}` | OTLP export failures (never workflow-scoped) |
+| `{{ratio NUM DEN}}` | `NUM / DEN` (OBS-011) |
+| `{{or_zero EXPR}}` | `EXPR or vector(0)` at fleet scope, so "series absent" counts as 0 events |
+| `{{round EXPR}}` | `round(EXPR)` |
+| `{{per_hour EXPR}}` | `EXPR * 3600`, for per-second rates |
+
+Examples:
+
+```yaml
+expr: "{{ratio {{jobs result=timed_out}} {{jobs result!=cancelled}}}}"           # A2
+expr: "{{ratio {{total_tokens window=1d}} \"{{total_tokens window=7d}} / 7\"}}"  # C2
+expr: "{{quantile 0.95 job=agent}}"                                              # R1
+```
 
 The **caller** supplies the scope; the template does not. At fleet scope no filter is added and the result is one value. At workflow scope the dashboard's `filters` (for example `$workflow`) are added and the result is grouped by workflow. The same SLI template therefore serves the glance tier and the scan tier.
 
@@ -256,7 +302,7 @@ The window of a call is, in order of precedence: the call's `window=`, the scope
 - **OBS-012**: `total_tokens` MUST equal input plus output plus cache-write tokens, and MUST NOT add cache-read tokens, because the `input` token type already includes cache reads (gh-aw `model_costs.cjs`). A missing cache-write series MUST count as 0.
 - **OBS-013**: The token type values used in queries MUST equal the values the gh-aw emitter writes (`input`, `output`, `input_cache_read`, `input_cache_write`).
 - **OBS-014**: Fleet-scope expansions MUST NOT contain `$workflow` or any other dashboard filter.
-- **OBS-032**: A ratio whose numerator is a Tier B metric MUST use `ratio_strict NUM DEN`, which has no value when `NUM` is absent or `DEN` is 0, so a metric that is not emitted yet is never shown as a healthy 0.
+- **OBS-043**: A ratio whose numerator is a Tier B metric MUST use `ratio_strict NUM DEN`, which has no value when `NUM` is absent or `DEN` is 0, so a metric that is not emitted yet is never shown as a healthy 0.
 
 ### 5.3 Panel Derivation
 
@@ -276,7 +322,7 @@ Panels flow left to right and wrap at a grid width of 24, unless `at` places the
 
 For a `min` SLI the base colour is red, with an orange step at `amber` (when defined) and a green step at `slo`. For a `max` SLI the base colour is green, with an orange step just above `slo` and, when `amber` is defined, a red step just above `amber`. Without `amber` the step just above `slo` is red.
 
-- **OBS-010**: Regenerating from the committed definitions MUST reproduce the committed dashboards and alert rules, and the generator MUST offer a check mode that fails when they differ.
+- **OBS-010**: Regenerating from the same definitions MUST reproduce the files on disk, and the generator MUST offer a check mode that fails when they differ.
 - **OBS-015**: A value exactly equal to the SLO MUST count as met. For a ceiling, the first breach step MUST be the smallest representable amount above the SLO (one more for `integer` SLIs).
 
 ---
@@ -337,7 +383,7 @@ Each factor has one scan dashboard with the `$workflow` filter, `$slo_window` an
 ### 6.6 Panel and Query Requirements
 
 - **OBS-020**: Every panel MUST have a description that states the question it answers, its metric tier and the SLI ids it traces to, a unit, and `noValue` of `No data`. Stat, table, bar gauge and pie panels MUST NOT map null to zero.
-- **OBS-021**: Queries MUST use only metric names from the name map in `definitions/common.mjs` and MUST NOT use alias or compatibility series (summing them double-counts). A Tier B metric MUST appear only in a collapsed Tier B row.
+- **OBS-021**: Queries MUST use only metric names from Appendix A.1 and MUST NOT use alias or compatibility series (Appendix A.3; summing them double-counts). A Tier B metric MUST appear only in a collapsed Tier B row.
 - **OBS-022**: Every query MUST use the `${ds}` data source variable. Every `$variable` used in a query MUST be a variable of the dashboard. Top-level panels MUST NOT overlap and MUST fit the 24-column grid.
 
 Every dashboard MUST carry the `gh-aw` tag and a dashboards link that lists dashboards with that tag, so the seven dashboards navigate by uid.
@@ -364,27 +410,146 @@ One Prometheus alert rule is generated for each SLI that defines `alert`. The ru
 
 ---
 
-## 8. Security Considerations
+## 8. Command Line Interface
 
-### 8.1 Definitions Are Data
+This section defines `gh aw observability`, a command group of the `gh aw` extension that runs the processing model (section 5) and publishes its output. It is a core deliverable of this proposal. It is **experimental** (section 8.1).
 
-The generator MUST treat both YAML files as data. It MUST NOT evaluate, `eval` or import code from them, and it MUST NOT perform network access. Template functions are a fixed vocabulary implemented by the generator; a definition cannot add one. This keeps a contributed definition file reviewable as configuration rather than as a program.
+```
+gh aw observability generate [flags]    Build dashboards and alert rules from definitions
+gh aw observability validate [flags]    Check definitions without writing anything
+gh aw observability import   [flags]    Push generated dashboards to a Grafana instance
+```
 
-- **OBS-027**: The generator MUST NOT execute code from definition files and MUST NOT access the network.
+### 8.1 Command Group and Experimental Status
 
-### 8.2 Credentials
+`observability` is registered in the `analysis` command group next to `logs`, `audit` and `health`. Its subcommands do not require a compiled workflow, a repository checkout or GitHub authentication; only `import` needs network access (section 8.4).
 
-Generated dashboards and alert rules MUST NOT embed credentials, tokens or hostnames. The optional smoke-test tool reads its Grafana URL and token from environment variables only and MUST NOT write them to output.
+While experimental, flags, output formats, exit codes and the definition schema MAY change in any release without a deprecation period, and the command MUST NOT be relied on in automation without pinning the `gh aw` version. The marker is removed by a change to this specification that moves it out of Working Draft status.
+
+- **OBS-032**: The command group and each subcommand MUST be marked experimental: the short help of each MUST begin with `Experimental:`, and every invocation MUST print a one-line experimental notice to standard error. The notice MUST NOT be written to standard output, so that output remains machine readable.
+- **OBS-033**: The command group MUST provide exactly the subcommands `generate`, `validate` and `import`. Every subcommand MUST accept `--definitions <dir>` (default: the definition set embedded in the extension) and MUST exit with 0 on success, 1 on a validation, generation or import failure, and 2 on a usage error.
+
+### 8.2 `generate`
+
+```
+gh aw observability generate [--definitions <dir>] [--output <dir>] [--check]
+gh aw observability generate --init-definitions <dir> [--force]
+```
+
+| Flag | Default | Meaning |
+|------|---------|---------|
+| `--definitions <dir>` | embedded set | Directory containing `slis.yaml` and `dashboards.yaml` |
+| `--output <dir>` | `./observability/grafana` | Directory to write `dashboards/*.json` and `alerts/alerts.rules.yml` into (created if absent) |
+| `--check` | off | Write nothing; compare the generated files with those in `--output` and exit 1 if any differ, are missing or are unexpected (a `dashboards/*.json` file with no matching dashboard uid) |
+| `--init-definitions <dir>` | none | Write the embedded `slis.yaml` and `dashboards.yaml` into `<dir>` as a starting point for customisation, then exit |
+| `--force` | off | With `--init-definitions`, overwrite existing files |
+
+Output is the seven dashboards and the alert rule file of sections 6 and 7 for the default definition set. A customised definition set yields the dashboards and rules it defines.
+
+- **OBS-034**: For the embedded definition set, the output MUST equal golden files committed in the `gh-aw` repository (`observability/grafana/`), and continuous integration MUST fail when `generate --check` reports a difference.
+- **OBS-035**: `generate` MUST validate before writing and MUST write nothing when validation fails. It MUST write only the files it generates and MUST NOT delete other files. With `--check` it MUST NOT write or modify any file.
+- **OBS-036**: `--init-definitions` MUST NOT overwrite an existing file unless `--force` is given, and MUST write only `slis.yaml` and `dashboards.yaml`.
+
+### 8.3 `validate`
+
+```
+gh aw observability validate [--definitions <dir>] [--json]
+```
+
+`validate` runs the parse and validate stages (section 5.1), including template expansion of every SLI at fleet and workflow scope (OBS-005), and writes nothing. On success it prints a one-line summary (SLI, dashboard and panel counts). On failure each error is one line of the form `<file>: <sli-or-panel>: <problem>`; with `--json` the errors are a JSON array of `{file, path, message}` on standard output.
+
+- **OBS-037**: `validate` MUST perform no file writes and no network access, MUST report the first error and SHOULD report every error found, and MUST exit 1 when any requirement of section 4 or OBS-005, OBS-009 is violated.
+
+### 8.4 `import`
+
+```
+GRAFANA_TOKEN=<service-account-token> \
+gh aw observability import --url <grafana-url> --datasource-uid <uid> \
+  [--folder <title>] [--definitions <dir>] [--from <dir>] [--dry-run] [--verify] [--allow-insecure-http]
+```
+
+| Flag / variable | Default | Meaning |
+|-----------------|---------|---------|
+| `--url <url>` | `GRAFANA_URL` | Grafana base URL |
+| `GRAFANA_TOKEN` | required | Service account token with dashboard and folder write permission. Environment only |
+| `--datasource-uid <uid>` | `PROM_DS_UID` | UID of the Prometheus data source; becomes the current value of the `ds` variable of every dashboard |
+| `--folder <title>` | `gh-aw` | Folder to import into; created if absent |
+| `--from <dir>` | none | Import the `dashboards/*.json` files already in `<dir>` instead of generating |
+| `--dry-run` | off | Print each dashboard uid, title and target folder; make no network request |
+| `--verify` | off | After import, run the queries of every panel and variable (section 8.5) |
+| `--allow-insecure-http` | off | Permit a non-loopback `http://` URL |
+
+Behaviour: validate and generate (or read `--from`) in memory; ensure the folder exists; for each dashboard send `POST /api/dashboards/db` with `overwrite: true` and the folder UID; print the resulting dashboard URL. Alert rules are not imported, because Prometheus rule files are not managed through the Grafana dashboard API; operators load `alerts/alerts.rules.yml` into Prometheus or their ruler.
+
+- **OBS-038**: The Grafana token MUST be read from the `GRAFANA_TOKEN` environment variable only. There MUST be no flag, definition field or file for it, and the token and the `Authorization` header MUST NOT appear in any output, log or error message.
+- **OBS-039**: `import` MUST be idempotent: dashboards are identified by `uid` and overwritten, the folder is reused when present, and a second run with the same inputs MUST leave Grafana unchanged. `import` MUST NOT create, modify or delete anything other than the target folder and the dashboards it imports.
+- **OBS-040**: `import` MUST validate and generate (or parse `--from` files as JSON dashboards) before the first network request, and MUST make no request when that fails. `--dry-run` MUST make no network request.
+- **OBS-041**: `import` MUST contact only the host of `--url`, MUST apply a request timeout, and MUST refuse a non-loopback `http://` URL unless `--allow-insecure-http` is given. It MUST attempt every dashboard even if an earlier one fails, report one result line per dashboard, and exit 1 if any dashboard failed.
+
+### 8.5 `import --verify`
+
+With `--verify` the command runs each panel and variable query through Grafana's `/api/ds/query` as an instant query over the last 7 days, with dashboard variables substituted (`$__range`, `$slo_window` as `7d`, `$__rate_interval` as `5m`, `$price_*` as `0`, filter variables as `.*`), and prints `OK`, `NO DATA` or `ERROR` per query. `NO DATA` is expected for Tier B panels and for a fleet that has not yet produced the data. It then checks that each metric name of Appendix A.1 exists in the data source.
+
+- **OBS-042**: `--verify` SHOULD be supported. When supported it MUST exit 1 if any query returns `ERROR`, MUST NOT treat `NO DATA` as an error, and MUST NOT write anything to Grafana beyond what `import` already did.
+
+### 8.6 Proposed Repository Layout in `github/gh-aw`
+
+| Path | Content |
+|------|---------|
+| `pkg/cli/observability_command.go` | Cobra command group and the three subcommands |
+| `pkg/cli/observability/` | Go packages: YAML loading and validation (section 4), template expansion (section 5.2), panel derivation and rendering (sections 5.3 to 5.5), alert rendering (section 7), Grafana client (section 8.4) |
+| `pkg/cli/observability/definitions/` | `slis.yaml` and `dashboards.yaml`, embedded with `go:embed` |
+| `observability/grafana/dashboards/`, `observability/grafana/alerts/` | Golden generated output (OBS-034), importable by hand without the CLI |
+| `observability/grafana/README.md` | Operator guide: collector prerequisites (section 9.3), import, variables |
+| `docs/src/content/docs/reference/observability-grafana.md` | Reference documentation for the command |
+| `specs/grafana-dashboards-spec.md` | This specification |
+
+The extension has no Node.js dependency: the processing model is implemented in Go, using a standard YAML library.
+
+---
+
+## 9. Security Considerations
+
+### 9.1 Definitions Are Data
+
+The generator MUST treat both YAML files as data. It MUST NOT evaluate, `eval` or import code from them, and it MUST NOT perform network access. Template functions are a fixed vocabulary implemented by the generator; a definition cannot add one. This keeps a contributed definition file reviewable as configuration rather than as a program. `generate`, `validate` and `import --dry-run` perform no network access.
+
+- **OBS-027**: The generator MUST NOT execute code from definition files and MUST NOT access the network. Of the command's subcommands only `import` MAY access the network, and only as OBS-041 allows.
+
+### 9.2 Credentials
+
+Generated dashboards and alert rules MUST NOT embed credentials, tokens or hostnames. The Grafana URL and token are supplied at run time (section 8.4) and MUST NOT be written to any generated file.
 
 - **OBS-028**: Generated artefacts MUST NOT contain credentials.
 
-### 8.3 Collector Prerequisites and Synthetic Data
+### 9.3 Collector Prerequisites and Synthetic Data
 
-gh-aw emits delta temporality. A delta-to-cumulative step is REQUIRED before the Prometheus exporter, otherwise `rate()` and `increase()` return wrong values; see `observability/grafana/README.md` for a working collector configuration. Data from the bundled seed tool is synthetic and MUST be labelled as such in its output.
+gh-aw emits delta temporality. A delta-to-cumulative step is REQUIRED before the Prometheus exporter, otherwise `rate()` and `increase()` return wrong values. A working OpenTelemetry Collector pipeline:
+
+```yaml
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 0.0.0.0:4317 }
+      http: { endpoint: 0.0.0.0:4318 }
+processors:
+  delta_to_cumulative:      # some collector builds name it `deltatocumulative`
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:8889
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [delta_to_cumulative]
+      exporters: [prometheus]
+```
+
+Prometheus MUST scrape the exporter. Metric names are as in Appendix A; a collector that maps names differently requires the name map (Appendix A) to be adjusted. Any tool that produces synthetic metric data for trying the dashboards MUST label its output as synthetic.
 
 - **OBS-029**: Synthetic metric output MUST be labelled as synthetic.
 
-### 8.4 Threshold Tuning
+### 9.4 Threshold Tuning
 
 SLO thresholds in this version are defaults chosen without a measured baseline.
 
@@ -392,11 +557,11 @@ SLO thresholds in this version are defaults chosen without a measured baseline.
 
 ---
 
-## 9. Compliance Testing
+## 10. Compliance Testing
 
-Tests are run with `npm test` and live in `observability/grafana/tools/`: `definitions.test.js` for the definition set, parser and templates, and `generate.test.js` for the generated artefacts. A traceability test fails if a requirement is missing from the matrix, or if a listed test no longer exists.
+Tests for the generator requirements (OBS-001 to OBS-031 and OBS-043) are implemented in the prototype (`observability/grafana/tools/`, run with `npm test`) and are ported to Go as part of the command. Tests for the command requirements (OBS-032 to OBS-042) are planned and are implemented with the command. A traceability test fails if a requirement is missing from the checklist, or if a listed test no longer exists.
 
-### 9.1 Test Requirements
+### 10.1 Test Requirements
 
 | Test ID | Requirement(s) | Verifies | Test title contains |
 |---------|----------------|----------|---------------------|
@@ -413,7 +578,7 @@ Tests are run with `npm test` and live in `observability/grafana/tools/`: `defin
 | T-OBS-011 | OBS-011 | Ratio shows no data for a zero denominator | `ratio shows no data` |
 | T-OBS-012 | OBS-012 | Total tokens add cache writes, not cache reads | `total_tokens adds cache writes` |
 | T-OBS-013 | OBS-013 | Token types match the emitter | `token-type filters match the values gh-aw emits` |
-| T-OBS-026 | OBS-032 | Tier B ratios show no data while the metric is absent | `tier B ratio panels show no data` |
+| T-OBS-026 | OBS-043 | Tier B ratios show no data while the metric is absent | `tier B ratio panels show no data` |
 | T-OBS-014 | OBS-014 | Fleet queries have no `$workflow` | `fleet queries carry no $workflow filter` |
 | T-OBS-015 | OBS-015 | Threshold steps put the SLO on the met side | `threshold steps colour the right side of the SLO` |
 | T-OBS-016 | OBS-016, OBS-017, OBS-031 | Glance banner and one stat per factor, linking to scan | `glance: telemetry banner plus five factor stat panels` |
@@ -426,9 +591,9 @@ Tests are run with `npm test` and live in `observability/grafana/tools/`: `defin
 | T-OBS-024 | OBS-024, OBS-026 | One rule per SLI alert, thresholds from the table, no Tier B | `alerts: one rule per SLI alert` |
 | T-OBS-025 | OBS-025 | Minimum-job guard on ratio and quantile alerts | `require a minimum job count` |
 
-OBS-027 to OBS-030 are verified by review: the generator imports no network or `eval` facility, the artefacts are inspected for credentials, and the seed tool's output header is checked. OBS-030 is a SHOULD and is operator practice.
+OBS-027 to OBS-030 are verified by review: the generator imports no network or `eval` facility, and the artefacts are inspected for credentials. OBS-030 is a SHOULD and is operator practice. OBS-032 to OBS-042 apply to the command and are verified by Go tests written with it: command tests run the command in-process against a temporary directory, and `import` tests run against a local HTTP test server that stands in for Grafana (no real Grafana is required).
 
-### 9.2 Compliance Checklist
+### 10.2 Compliance Checklist
 
 | Requirement | Test ID(s) | Level | Status |
 |-------------|-----------|-------|--------|
@@ -463,11 +628,22 @@ OBS-027 to OBS-030 are verified by review: the generator imports no network or `
 | OBS-029 Synthetic data labelled | Review | 1 | Required |
 | OBS-030 Tune thresholds | Operator practice | 2 | Recommended |
 | OBS-031 Telemetry banner first | T-OBS-016 | 1 | Required |
-| OBS-032 Tier B ratios have no zero-fill | T-OBS-026 | 1 | Required |
+| OBS-032 Experimental marking | Planned (Go command test) | 1 | Required |
+| OBS-033 Subcommands, flags and exit codes | Planned (Go command test) | 1 | Required |
+| OBS-034 Golden files and CI check | Planned (CI job) | 1 | Required |
+| OBS-035 Generate validates first, writes only its files | Planned (Go command test) | 1 | Required |
+| OBS-036 Init-definitions does not overwrite | Planned (Go command test) | 1 | Required |
+| OBS-037 Validate is read-only and offline | Planned (Go command test) | 1 | Required |
+| OBS-038 Token from environment only | Planned (Go import test) | 1 | Required |
+| OBS-039 Import is idempotent and scoped | Planned (Go import test) | 1 | Required |
+| OBS-040 Import validates before any request | Planned (Go import test) | 1 | Required |
+| OBS-041 Import host, timeout, TLS and per-dashboard results | Planned (Go import test) | 1 | Required |
+| OBS-042 Verify semantics | Planned (Go import test) | 2 | Recommended |
+| OBS-043 Tier B ratios have no zero-fill | T-OBS-026 | 1 | Required |
 
 ---
 
-## 10. References
+## 11. References
 
 ### Normative References
 
@@ -487,12 +663,100 @@ OBS-027 to OBS-030 are verified by review: the generator imports no network or `
 
 ---
 
+## Appendix A: Source Metrics
+
+This appendix is normative for the names the dashboards query (OBS-021). It lists the gh-aw OpenTelemetry metrics (`specs/otel-observability-spec.md`, introduced by github/gh-aw pull request 78433) in the form the OpenTelemetry Collector's Prometheus exporter produces: dots become `_`, unit suffixes are appended, counters get `_total`.
+
+### A.1 Metrics
+
+| Key | OTEL metric | Prometheus series | Kind | Tier | Measures |
+|-----|-------------|-------------------|------|------|----------|
+| `jobDuration` | `gh_aw.job.duration` | `gh_aw_job_duration_seconds_{bucket,count,sum}` | histogram | A | Duration of each job; the count is the number of jobs completed, by result |
+| `jobErrors` | `gh_aw.job.errors` | `gh_aw_job_errors_total` | counter | A | Job errors |
+| `agentTurns` | `gh_aw.agent.turns` | `gh_aw_agent_turns_{bucket,count,sum}` | histogram | A | Agent turns per run |
+| `agentDuration` | `gen_ai.invoke_agent.duration` | `gen_ai_invoke_agent_duration_seconds_{bucket,count,sum}` | histogram | A | Agent invocation duration; carries `error_type` and the model |
+| `toolCalls` | `gh_aw.tool_calls` | `gh_aw_tool_calls_total` | counter | A | Tool calls, by status (`ok`, `error`) |
+| `outputItems` | `gh_aw.workflow.output_items` | `gh_aw_workflow_output_items_total` | counter | A | Safe-output items produced, by safe-output type |
+| `tokensInput` | `gen_ai.client.token.usage` | `gen_ai_client_token_usage_total{gen_ai_token_type="input"}` | counter | A | Input tokens, including cache reads |
+| `tokensOutput` | same | `...{gen_ai_token_type="output"}` | counter | A | Output tokens |
+| `tokensCacheRead` | same | `...{gen_ai_token_type="input_cache_read"}` | counter | A | Cache-read tokens (already counted in `input`) |
+| `tokensCacheWrite` | same | `...{gen_ai_token_type="input_cache_write"}` | counter | A | Cache-write tokens (separate from `input`) |
+| `creditsLimitExceeded` | `gh_aw.ai.credits.limit_exceeded` | `gh_aw_ai_credits_limit_exceeded_total` | counter | A | Credit-limit-exceeded events |
+| `creditsRateLimit` | `gh_aw.ai.credits.rate_limit_errors` | `gh_aw_ai_credits_rate_limit_errors_total` | counter | A | Rate-limit errors |
+| `otlpFailures` | `gh_aw.otlp.export.failures` | `gh_aw_otlp_export_failures_total` | counter | A | Failed OTLP exports (trust gate A4) |
+| `creditsUsage` | `gh_aw.ai.credits.usage` | `gh_aw_ai_credits_usage_total` | counter | **B** | Credits consumed (defined by the OTEL specification, not emitted yet) |
+
+### A.2 Labels
+
+| Template name | Prometheus label | Meaning |
+|---------------|------------------|---------|
+| `workflow` | `gh_aw_workflow_name` | Workflow name |
+| `job` | `gh_aw_job_name` | Job name (`agent`, `safe_outputs`, ...) |
+| `engine` | `gh_aw_engine_id` | Engine |
+| `model` | `gen_ai_request_model` | Requested model |
+| `result` | `cicd_pipeline_task_run_result` | Job result: `success`, `failure`, `timed_out`, `cancelled` |
+| `tool_status` | `gh_aw_tool_status` | `ok` or `error` |
+| `output_type` | `gh_aw_safe_output_type` | Safe-output type (for example `noop`, `add_comment`, `report_incomplete`) |
+| `error_type` | `error_type` | Agent failure classification |
+| `token_type` | `gen_ai_token_type` | `input`, `output`, `input_cache_read`, `input_cache_write` |
+| `le` | `le` | Histogram bucket bound |
+
+Metrics carry no run identifier (a label would be unbounded cardinality), so a single run cannot be reached from a metric (Appendix B, G3).
+
+### A.3 Series That MUST NOT Be Queried
+
+A collector configuration may also expose alias or compatibility series. Summing them with the canonical series double-counts, so a conforming generator MUST NOT query them (OBS-021): `gh_aw_run_duration_seconds_*`, `gh_aw_safe_outputs_total`, `gen_ai_client_inference_usage_{input,output,cache_read_input,cache_write_input}_tokens_total` and `gh_aw_tokens_{input,output,cache_read,cache_write}_total`.
+
+### A.4 Token Contract
+
+`input` includes cache reads; cache writes are reported separately (gh-aw `model_costs.cjs`). Total tokens are therefore `input + output + cache_write` (OBS-012). Estimated cost is linear in the four token types: input at the input price, cache reads at the cache-read price instead of the input price, cache writes at the cache-write price, and output at the output price. Prices are dashboard variables in USD per million tokens and default to 0.
+
+---
+
+## Appendix B: Proposed Upstream Metric Changes
+
+Gaps found while designing the dashboards, checked against `specs/otel-observability-spec.md` and the metrics emitter. Each is a proposal to `github/gh-aw`, independent of this specification being accepted.
+
+### B.1 Metric Proposals
+
+| # | Proposal | Type and attributes | Justification |
+|---|----------|---------------------|---------------|
+| P1 | Emit `gh_aw.ai.credits.usage` | Counter, unit `{credit}`; `gh-aw.workflow.name`, `gh-aw.job.name`, `gen_ai.request.model` | Defined by the OTEL specification but not emitted. Without it, cost can only be estimated from tokens and user-set prices. Enables the Tier B drilldown panels (credits per hour, credits per safe-output item) |
+| P2 | Explicit buckets for `gh_aw.agent.turns`: `[1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144]` | Histogram buckets | Turns reuse seconds-shaped default buckets, so quantiles above 30 turns fall in coarse buckets and the p95 is inaccurate at the high end |
+| P3 | Finer buckets for `gh_aw.job.duration` above one hour | Histogram buckets | Defaults are exact enough to one hour; longer jobs are coarse. Low priority |
+
+### B.2 Gaps That Need Data Beyond OTEL Metrics Today
+
+| # | Gap | Factor | Why it matters | Proposal |
+|---|-----|--------|----------------|----------|
+| G1 | Event to run-start latency; issue stage dwell time | Responsiveness | "Work moves through the pipeline and does not go stale" is the core responsiveness expectation; R1 measures only job duration | Histogram `gh_aw.run.start_latency` (seconds from triggering event to first job start), or a GitHub Events/Projects data source |
+| G2 | Rework cycles (re-opened pull requests, repeated "changes requested") | Quality | Q1 to Q3 see failed runs, not work that completed and was then rejected | Counter `gh_aw.workflow.rework` with the safe-output type as attribute |
+| G3 | Run identifier on duration and error metrics | all | The commit tier can only link to a workflow's run list, not the exact run | Attach the run id as an OTLP exemplar on `gh_aw.job.duration` and `gh_aw.job.errors` (not as a label: cardinality) |
+| G4 | An explicit `timed_out` result | Availability | A2 reads 0 until a timeout is emitted; none had appeared in real data | Confirm `cicd.pipeline.task.run.result="timed_out"` is emitted when a job hits its timeout |
+
+### B.3 Already Covered; Not Proposed
+
+| Idea | Covered by |
+|------|------------|
+| Tool name on `gh_aw.tool_calls` | `gen_ai.tool.name` on tool spans; high cardinality for a metric. Use traces or the custom-metric API |
+| Safe-output failure counter | `gh_aw.job.errors` with `gh_aw_job_name="safe_outputs"` |
+| Harness retry counter | Span events `gh_aw.agent.retry` and `gh_aw.model.retry`: traces and logs, not metrics |
+| `error.type` on `gh_aw.job.errors` | `cicd_pipeline_task_run_result` (failure, timed_out, cancelled); `error_type` exists on `gen_ai.invoke_agent.duration` |
+
+---
+
 ## Change Log
+
+### Version 0.2.0 (Working Draft) — 2026-12-03
+
+- Added section 8, the experimental `gh aw observability` command (`generate`, `validate`, `import`), as a core deliverable rather than a later phase. Added requirements OBS-032 to OBS-042, and OBS-043 (Tier B ratios have no zero-fill), and a proposed `github/gh-aw` repository layout.
+- Made the specification self-contained for review: the template function vocabulary is in section 5.2, the source metric and label map and the token contract are in Appendix A, the collector configuration is in section 9.3, and the metric gaps are in Appendix B. Removed references to files in the prototype repository.
+- Renumbered Security Considerations, Compliance Testing and References to sections 9 to 11.
 
 ### Version 0.1.0 (Working Draft) — 2026-12-03
 
 - Initial publication in the gh-aw W3C-style specification format.
-- Moved the SLI table and dashboard structure from `.mjs` modules to declarative `definitions/slis.yaml` and `definitions/dashboards.yaml`, with a PromQL template vocabulary expanded by the generator.
+- Defined the SLI table and dashboard structure as declarative `slis.yaml` and `dashboards.yaml` files, with a PromQL template vocabulary expanded by the generator.
 - Glance tier is a telemetry-health banner plus one stat per happiness factor (replaces the worst-SLI gauges).
 - Normative requirement codes OBS-001 through OBS-032 and test IDs T-OBS-001 through T-OBS-026 established.
 

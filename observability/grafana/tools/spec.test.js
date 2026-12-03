@@ -22,7 +22,7 @@ test('spec follows the gh-aw spec format: frontmatter, metadata, abstract, statu
   for (const h of ['## Abstract', '## Status of This Document', '## Table of Contents', '## Change Log']) assert.ok(spec.includes(h), h);
   const numbered = [
     'Introduction', 'Conformance', 'Terminology', 'Data Model', 'Processing Model', 'Dashboard Specification',
-    'Alert Rules', 'Security Considerations', 'Compliance Testing', 'References',
+    'Alert Rules', 'Command Line Interface', 'Security Considerations', 'Compliance Testing', 'References',
   ];
   numbered.forEach((name, i) => assert.ok(spec.includes(`## ${i + 1}. ${name}`), `section ${i + 1} ${name}`));
 });
@@ -39,14 +39,14 @@ test('spec requirement ids are stable, sequential and each appears in the compli
   const defined = [...spec.matchAll(/^- \*\*(OBS-\d{3})\*\*:/gm)].map((m) => m[1]);
   assert.ok(defined.length >= 25, 'normative requirements are defined');
   assert.equal(new Set(defined).size, defined.length, 'no duplicate requirement ids');
-  const checklist = section('### 9.2 Compliance Checklist', '## 10.');
+  const checklist = section('### 10.2 Compliance Checklist', '## 11.');
   for (const id of defined) assert.ok(checklist.includes(`| ${id} `), `${id} is in the compliance checklist`);
   const nums = [...new Set(defined)].map((id) => Number(id.slice(4))).sort((a, b) => a - b);
   nums.forEach((n, i) => assert.equal(n, i + 1, `requirement ids have no gaps (missing OBS-${String(i + 1).padStart(3, '0')})`));
 });
 
 test('spec test matrix: every listed test exists, and every checklist test id is defined', () => {
-  const matrix = section('### 9.1 Test Requirements', '### 9.2');
+  const matrix = section('### 10.1 Test Requirements', '### 10.2');
   const rows = [...matrix.matchAll(/^\| (T-OBS-\d{3}) \| ([^|]+) \| [^|]+ \| `([^`]+)` \|$/gm)];
   assert.ok(rows.length >= 20, 'matrix has test rows');
   const ids = new Set();
@@ -55,13 +55,13 @@ test('spec test matrix: every listed test exists, and every checklist test id is
     assert.ok(testSources.includes(needle), `${id}: no test title contains "${needle}"`);
   }
   assert.equal(ids.size, rows.length, 'test ids are unique');
-  const checklist = section('### 9.2 Compliance Checklist', '## 10.');
+  const checklist = section('### 10.2 Compliance Checklist', '## 11.');
   for (const [, id] of checklist.matchAll(/\| (T-OBS-\d{3}) \|/g)) assert.ok(ids.has(id), `checklist cites undefined ${id}`);
 });
 
-test('spec compliance matrix covers every requirement it cites in section 9.1', () => {
-  const matrix = section('### 9.1 Test Requirements', '### 9.2');
-  const checklist = section('### 9.2 Compliance Checklist', '## 10.');
+test('spec compliance matrix covers every requirement it cites in section 10.1', () => {
+  const matrix = section('### 10.1 Test Requirements', '### 10.2');
+  const checklist = section('### 10.2 Compliance Checklist', '## 11.');
   for (const [, reqs] of matrix.matchAll(/^\| T-OBS-\d{3} \| ([^|]+) \|/gm)) {
     for (const id of reqs.split(',').map((s) => s.trim())) assert.ok(checklist.includes(`| ${id} `), `${id} cited by the matrix is in the checklist`);
   }
