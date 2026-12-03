@@ -31,7 +31,7 @@ flowchart LR
 4. Prometheus scrapes the exporter every 30s.
 5. Grafana queries Prometheus (Grafana serves on container port 3000; the quickstart forwards it to `localhost:3000`) and renders the seven SLO dashboards.
 
-> **Fast path.** `observability/quickstart.sh` automates sections 2 to 4 on a local k3d or kind cluster. See [Quickstart script](#quickstart-script) below, or follow the manual steps to understand each piece.
+> **Fast path.** `observability/quickstart.sh` automates sections 2 and 4 (and exposes the collector for section 3's first test export) on a local k3d or kind cluster. See [Quickstart script](#quickstart-script) below, or follow the manual steps to understand each piece.
 
 > **Validation status.** The metric names, labels and temporality below are checked against the gh-aw sources in this repository (`actions/setup/js/otlp_metrics.cjs`, `specs/otel-observability-spec.md`, the OpenTelemetry reference) and against the dashboard toolkit's unit tests. The collector manifest and the steps in sections 2 and 3 have **not** been run end to end on a clean cluster by the author of this guide. Treat that as an open review item (see [Open items](#open-items)).
 
@@ -44,10 +44,10 @@ observability/quickstart.sh            # create or update everything
 observability/quickstart.sh --destroy  # delete the cluster, stop ngrok and port-forwards
 ```
 
-It is idempotent: re-running reuses the existing cluster, upgrades the Helm release, re-applies manifests (the collector restarts only when its ConfigMap changed) and restarts only the background processes that died. Steps:
+It is idempotent: re-running reuses the existing cluster, upgrades the Helm release, re-applies manifests (the collector restarts only when its ConfigMap changed) and restarts only the background processes that died. Local state (pid files, logs, ngrok credentials) is kept per cluster in `~/.gh-aw-quickstart/<cluster>`, so `--cluster` and `--destroy` never touch another cluster's port-forwards or tunnel. Two clusters cannot share the default local ports; pass `--grafana-port` and `--otlp-port` for the second one. Steps:
 
 1. Reuse a k3d or kind cluster named `gh-aw-quickstart`, or create one (k3d preferred).
-2. Install kube-prometheus-stack with Helm (release `kube-prometheus-stack`, namespace `monitoring`, Alertmanager off).
+2. Install kube-prometheus-stack with Helm (release `kube-prometheus-stack`, namespace `monitoring`, Alertmanager off, Prometheus retention 30d so the 28-day baseline in C1 can fill).
 3. Apply `observability/collector/otel-collector.yaml` (section 2).
 4. Start the synthetic seeder as a Deployment with its own ServiceMonitor, so dashboards show data immediately (skip with `--no-seed`).
 5. Port-forward Grafana to `localhost:3000` and import the seven dashboards through the Grafana API (section 4).

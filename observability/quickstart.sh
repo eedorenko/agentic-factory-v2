@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # One-command quickstart for the gh-aw -> OpenTelemetry Collector -> Prometheus -> Grafana stack.
-# Automates docs/guides/visualizing-gh-aw-metrics-prometheus-grafana.md on a local, disposable
+# Automates sections 2 and 4 of docs/guides/visualizing-gh-aw-metrics-prometheus-grafana.md on a local, disposable
 # k3d (preferred) or kind cluster.
 #
 #   observability/quickstart.sh            create or update everything
 #   observability/quickstart.sh --destroy  tear everything down
 #   observability/quickstart.sh --help
 #
+# Local state (pid files, logs, ngrok credentials) lives in ~/.gh-aw-quickstart/<cluster>.
 # Needs observability/grafana/ (dashboards and the synthetic seeder) next to this script. That
 # toolkit lives on the #608 branch until it merges. Bash 3.2 compatible (macOS and Linux).
 set -euo pipefail
@@ -24,7 +25,7 @@ OTLP_PORT=4318
 DO_DESTROY=0
 DO_SEED=1
 DO_NGROK=1
-STATE_DIR="${GH_AW_QUICKSTART_STATE:-$HOME/.gh-aw-quickstart}"
+STATE_ROOT="${GH_AW_QUICKSTART_STATE:-$HOME/.gh-aw-quickstart}"
 
 usage() {
   cat <<EOF
@@ -80,8 +81,11 @@ case "$CLUSTER" in
 esac
 
 # ---------- state (pid files, logs, generated credentials) ----------
+# One directory per cluster, so --cluster never reuses another cluster's port-forwards or tunnel
+# and --destroy only touches the processes and credentials of the cluster it deletes.
+STATE_DIR="$STATE_ROOT/$CLUSTER"
 mkdir -p "$STATE_DIR"
-chmod 700 "$STATE_DIR"
+chmod 700 "$STATE_ROOT" "$STATE_DIR"
 
 pid_alive() { [ -f "$STATE_DIR/$1.pid" ] && kill -0 "$(cat "$STATE_DIR/$1.pid")" 2>/dev/null; }
 
@@ -161,6 +165,7 @@ if [ "$DO_DESTROY" = 1 ]; then
   if [ "$found" = 1 ]; then ok "cluster deleted"; else info "no cluster named '$CLUSTER' found (nothing to delete)"; fi
   step "Removing local state"
   rm -rf "$STATE_DIR"
+  rmdir "$STATE_ROOT" 2>/dev/null || true
   ok "done"
   exit 0
 fi
@@ -228,7 +233,7 @@ hm repo update prometheus-community >/dev/null
 hm upgrade --install "$RELEASE" prometheus-community/kube-prometheus-stack \
   --namespace "$NAMESPACE" --create-namespace \
   --set alertmanager.enabled=false \
-  --set prometheus.prometheusSpec.retention=7d \
+  --set prometheus.prometheusSpec.retention=30d \
   --wait --timeout 10m >/dev/null
 ok "kube-prometheus-stack installed in namespace '$NAMESPACE'"
 
