@@ -18,7 +18,7 @@ flowchart LR
         P["Prometheus"]
         G["Grafana<br/>7 SLO dashboards"]
     end
-    W -- "OTLP/HTTP :4318 (gh-aw default)<br/>OTLP gRPC :4317 (also accepted)" --> C
+    W -- "OTLP/HTTP :4318<br/>OTLP gRPC :4317 (also accepted)" --> C
     SM -. "tells Prometheus where to scrape" .-> P
     P -- "scrape :8889 /metrics" --> C
     G -- "PromQL queries (Prometheus :9090)" --> P
@@ -44,7 +44,7 @@ observability/quickstart.sh            # create or update everything
 observability/quickstart.sh --destroy  # delete the cluster, stop ngrok and port-forwards
 ```
 
-It is idempotent: re-running reuses the existing cluster, upgrades the Helm release, re-applies manifests and restarts only the background processes that died. Steps:
+It is idempotent: re-running reuses the existing cluster, upgrades the Helm release, re-applies manifests (the collector restarts only when its ConfigMap changed) and restarts only the background processes that died. Steps:
 
 1. Reuse a k3d or kind cluster named `gh-aw-quickstart`, or create one (k3d preferred).
 2. Install kube-prometheus-stack with Helm (release `kube-prometheus-stack`, namespace `monitoring`, Alertmanager off).
@@ -54,7 +54,7 @@ It is idempotent: re-running reuses the existing cluster, upgrades the Helm rele
 6. Port-forward the collector's OTLP/HTTP port and open an ngrok tunnel to it, protected with generated basic-auth credentials (skip with `--no-ngrok`).
 7. Print the Grafana URL and login, and the `GH_AW_OTEL_ENDPOINT` / `GH_AW_OTEL_AUTHORIZATION` values plus the `observability.otlp` frontmatter to use.
 
-The quickstart cluster is for evaluation only. The seeder's synthetic series are counted by the dashboards and alerts alongside real telemetry (see section 6), and the ngrok URL changes whenever the tunnel restarts. For a real deployment, follow the manual sections and use a TLS ingress. The script has not yet been run end to end; see [Open items](#open-items).
+The quickstart cluster is for evaluation only. The seeder's synthetic series are counted by the dashboards and alerts alongside real telemetry (see section 6), and the ngrok URL changes whenever the tunnel restarts. The script prints the Grafana admin password and the ngrok Basic-auth header to stdout, and passes the ngrok credential on the command line (visible in `ps`), which is acceptable on a single-user evaluation machine but not on a shared host. For a real deployment, follow the manual sections and use a TLS ingress. The script has not yet been run end to end; see [Open items](#open-items).
 
 ## 1. Prerequisites
 

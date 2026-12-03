@@ -234,8 +234,12 @@ ok "kube-prometheus-stack installed in namespace '$NAMESPACE'"
 
 # ---------- 3. OTEL collector ----------
 step "Deploying the OpenTelemetry Collector (delta_to_cumulative, metric_expiration, ServiceMonitor)"
-kc apply -f "$COLLECTOR_MANIFEST" >/dev/null
-kc -n "$NAMESPACE" rollout restart deploy/otel-collector >/dev/null 2>&1 || true
+APPLY_OUT="$(kc apply -f "$COLLECTOR_MANIFEST")"
+# Mounted ConfigMap changes are not picked up by the running pod. Restart only when the config
+# changed: a restart clears the delta_to_cumulative state (counter reset) and pauses OTLP ingest.
+if printf '%s\n' "$APPLY_OUT" | grep -q '^configmap/otel-collector-config configured'; then
+  kc -n "$NAMESPACE" rollout restart deploy/otel-collector >/dev/null
+fi
 kc -n "$NAMESPACE" rollout status deploy/otel-collector --timeout=180s >/dev/null
 ok "collector running; Prometheus scrapes it through the ServiceMonitor"
 
@@ -286,7 +290,7 @@ kind: ServiceMonitor
 metadata:
   name: gh-aw-seeder
   namespace: $NAMESPACE
-  labels: { release: $RELEASE }
+  labels: { release: $RELEASE, app: gh-aw-seeder }
 spec:
   selector:
     matchLabels: { app: gh-aw-seeder }
