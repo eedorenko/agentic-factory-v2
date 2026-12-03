@@ -3,8 +3,8 @@
 issue: #608 (PR; branch executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics; linked issue #598)
 pr: 608
 phase: verification (awaiting re-review of spec v0.2.0 merge)
-checkpoint: Run 5 merged fallback #620 (spec v0.2.0, 7b70f965) into the branch as 25dc628b, renumbered Tier B no-zero-fill rule from OBS-032 to OBS-043 (CLI uses OBS-032..042), pushed via safe-output, refreshed PR body. Next: confirm head contains 25dc628b; await @reviewer APPROVE + human k3d check; merge only on APPROVED review. Fallbacks #618/#619/#620 cannot be closed by me (no close tool); asked eedorenko.
-runs: 5
+checkpoint: Run 6 added ratio_strict row to spec 5.2 (commit 415a8c72, pushed via safe-output); await @reviewer re-review/APPROVE + human k3d check. (Earlier: run 5 merged fallback #620 (spec v0.2.0, 7b70f965) into the branch as 25dc628b, renumbered Tier B no-zero-fill rule from OBS-032 to OBS-043 (CLI uses OBS-032..042), pushed via safe-output, refreshed PR body. Next: confirm head contains 25dc628b; await @reviewer APPROVE + human k3d check; merge only on APPROVED review. Fallbacks #618/#619/#620 cannot be closed by me (no close tool); asked eedorenko.)
+runs: 6
 
 # Understanding
 
@@ -16,6 +16,7 @@ runs: 5
 
 # Run log
 
+- Run 6: fixed reviewer MEDIUM (ratio_strict missing from spec 5.2 table); 173 tests, --check clean.
 - Run 5: merged #620 spec into branch, resolved OBS-032 id collision, pushed.
 - Run 4: ratio_strict for credits panel, PR body refresh.
 - Run 3: merged #618 YAML refactor into branch.
