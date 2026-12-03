@@ -4,7 +4,7 @@ issue: #598
 branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics (origin head 3d7c8a90 = fallback #618 merged, contains YAML refactor cff7751c)
 pr: #608 (title "[Executor #598] ..." so the push tool accepts it)
 phase: verification / spec v0.3.0 delivered
-checkpoint: Run 30. Fixed reviewer's CHANGES_REQUESTED on c6da8dca: reverted code (definitions.mjs/test, schema-lite.mjs, yaml-lite comment) per owner's spec-only directive; commit tier now Monitoring (logs/traces out of scope, sec 1.2); Azure IoT Edge URL in sec 1.1; OBS-044 test now 'Planned (Go validate test)', T-OBS-027 removed. Commit 9a21c9f2 pushed, 176 tests. Next: wait for @reviewer re-review + owner sign-off; if an APPROVED review exists then merge_pr(608).
+checkpoint: Run 30. Reviewer's c6da8dca review fixed in commit b89211ad (pushed via safe-output): code reverted to 415a8c72 state (no schema-lite/checkSchema; owner said spec-only), spec 1.1 now says monitoring (metrics) in scope incl. all 3 tiers, troubleshooting = logs/traces out of scope, Azure ref cited. Schemas JSON kept, OBS-044 now 'Planned (Go validate test)', T-OBS-027 removed. 176 tests, --check clean. Waiting for @reviewer re-review, owner sign-off / k3d check; if APPROVED review exists then merge_pr(608).
 runs: 30
 
 # Understanding
@@ -20,7 +20,7 @@ runs: 30
 
 # Plan
 
-Run 29: schemas added (slis.schema.json, dashboards.schema.json; $id https://github.com/github/gh-aw/schemas/<name>.schema.json). Schema check runs LAST in parseSlis/parseDashboards so friendly errors win. tools/schema-lite.mjs is a draft-07 subset checker (no deps). Spec test needles: 'schemas validate the definition files'. Owner's gh-aw convention: schemas go:embed, Draft-07.
+Run 29 (code part reverted in run 30; schemas now unenforced in prototype): schemas added (slis.schema.json, dashboards.schema.json; $id https://github.com/github/gh-aw/schemas/<name>.schema.json). Schema check runs LAST in parseSlis/parseDashboards so friendly errors win. tools/schema-lite.mjs is a draft-07 subset checker (no deps). Spec test needles: 'schemas validate the definition files'. Owner's gh-aw convention: schemas go:embed, Draft-07.
 
 Done run 24: YAML refactor, templates, spec rewrite, tests, regenerated output (semantically identical queries; changed: C2 suffix/decimals fix, matcher order/commas, ratio shape in drilldown, ASCII punctuation in descriptions), README fixes.
 Remaining: re-review, human live check, merge flow.
@@ -38,7 +38,7 @@ Remaining: re-review, human live check, merge flow.
 
 # Run log
 
-- Run 30: reviewer's 2 High + 1 Medium fixed (spec-only; commit=monitoring; Azure ref); 176 tests; commit 9a21c9f2.
+- Run 30: reverted code from c6da8dca, applied owner correction (monitoring only), b89211ad.
 - Run 29: owner's 3 spec changes (framing, dashboards command scope, JSON Schemas) pushed; 181 tests; PR body updated.
 - Run 28: trigger #620 merged; verified head 25dc628b (173 tests, --check clean, spec has section 8); asked @reviewer to re-review.
 - Run 27: triggered on #619 (stale fallback); no code change; asked human to merge #620 / close #619.
@@ -47,7 +47,3 @@ Remaining: re-review, human live check, merge flow.
 - Run 24: YAML refactor + spec rewrite pushed (cff7751c); 171 tests, --check clean.
 - Run 23: reviewer COMMENTED at 6f5cfd3c; waiting on human live check.
 - Run 22: reapplied review fixes (6f5cfd3c), renamed PR, pushed.
-
-# Owner directives (live)
-
-- 2026-12-03 21:40: spec ONLY, do not touch code. 21:42 correction: monitoring=metrics (glance/scan/commit all monitoring); troubleshooting=logs+traces, out of scope. Schema files exist but prototype loader does not read them (schema-lite removed).
