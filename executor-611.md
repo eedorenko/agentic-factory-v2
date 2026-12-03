@@ -3,9 +3,9 @@
 issue: #611 (PR #614)
 branch: executor/611-write-an-end-to-end-guide-visualizing-gh-aw-metrics-with-prometheus-and-grafana
 pr: #614
-phase: verification (awaiting re-review of run-8 commit; human clean-cluster run + sign-off)
+phase: verification (run-9 push pending; human clean-cluster run + sign-off; merge needs HUMAN sign-off, not APPROVED review, since complex)
 checkpoint: Dormant. Wait for reviewer/human. Do NOT merge without an APPROVED review (pull_request_read get_reviews, state APPROVED). If APPROVED: merge_pr then post @executor; Run B = verify merged -> Testing -> Done. Cannot run quickstart/cluster (no docker daemon in sandbox) - human item.
-runs: 8
+runs: 9
 
 # Understanding
 - Docs/infra only: docs/guides/visualizing-gh-aw-metrics-prometheus-grafana.md, observability/collector/otel-collector.yaml, observability/quickstart.sh.
@@ -23,4 +23,4 @@ runs: 8
 - run 6: Mermaid diagram + quickstart.sh.
 - run 7: fixed 5 findings (57a16e6).
 - run 8: fixed reviewer's 3 Medium + 1 Low on 57a16e6 (per-cluster state, cmd-signature restart, 30d retention+PVC, guide:34 wording). npm test 76/76, shellcheck ok.
-- run 9: fixed reviewer Low (guide:40 ngrok authtoken wording). Reviewer verdict on fc63475 is COMMENT (no Critical/High/Medium blocking); awaiting human clean-cluster sign-off. Still no APPROVED review -> do not merge.
+- run 9: fixed teardown hint (--cluster) + ngrok authtoken wording; reviewer confirmed fc63475; #616 is a stale fallback PR (47b713e, conflicts) - human should close it.
