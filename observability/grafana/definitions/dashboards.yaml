@@ -307,7 +307,7 @@ dashboards:
         w: 8
         h: 8
         filters: [workflow, job, model]
-        question: Why do agent invocations fail? Only invocations with a non-empty error_type are counted.
+        question: Which error types are behind failed agent invocations? Only invocations with a non-empty error_type are counted.
         targets:
           - expr: "{{series agentDuration _count error_type!= by=error_type}}"
             legend: "{{error_type}}"

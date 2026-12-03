@@ -703,7 +703,7 @@
       "id": 8,
       "type": "bargauge",
       "title": "Agent failures by error type",
-      "description": "Why do agent invocations fail? Only invocations with a non-empty error_type are counted. [Tier A]",
+      "description": "Which error types are behind failed agent invocations? Only invocations with a non-empty error_type are counted. [Tier A]",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
