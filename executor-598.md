@@ -3,13 +3,11 @@
 issue: #598
 branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics (origin head 3d7c8a90 = fallback #618 merged, contains YAML refactor cff7751c)
 pr: #608 (title "[Executor #598] ..." so the push tool accepts it)
-phase: spec-only iteration (maintainer direction 2026-12-03 20:18)
-checkpoint: Spec v0.2.0 pushed (7b70f965): added section 8 CLI (OBS-032..042), self-contained appendices A/B. Wait for reviewer/maintainer feedback on SPEC ONLY. Do NOT touch generate.mjs, definitions.mjs, templates.mjs or dashboard JSON until spec approved. Then implement (Go CLI in gh-aw).
-runs: 26
+phase: verification / maintainer-feedback refactor delivered
+checkpoint: Run 27 (trigger: reviewer comment on fallback #619, superseded). Spec v0.2.0 (7b70f965) sits in fallback PR #620 (base = #608 branch b17fc4a9, dirty). Cannot fetch/merge it locally (no creds). Wait for human to merge #620 into #608 branch and close #619; then re-verify head has spec section 8 (gh aw observability), npm test, update PR body (stale text: OBS-001..032 -> ..042), ask @reviewer to re-review. OLD: Fallback PR #618 merged into #608 branch (head 3d7c8a90, verified 171 tests, --check clean). Wait for @reviewer APPROVED review (latest reviews all COMMENTED). When APPROVED: merge_pr(608) + @executor comment; then Run B (Testing -> Done). Human k3d live check still pending.
+runs: 25
 
 # Understanding
-
-- DIRECTION (comment 7391040891): SPEC ONLY. gh aw observability {generate,validate,import} is a core deliverable (experimental), spec must stand alone for gh-aw maintainers. Spec sections now: 8 CLI, 9 Security, 10 Compliance (10.1 matrix, 10.2 checklist), 11 References, Appendix A source metrics, Appendix B upstream proposals. spec.test.js updated for renumbering. OBS-032..042 checklist rows say Planned (no tests yet).
 
 - Maintainer feedback (comment 2026-12-03, gh-aw#80841): YAML definitions (slis.yaml, dashboards.yaml) + {{template}} PromQL vocabulary, JS generator reads YAML, spec in W3C-style format with OBS-NNN ids. DONE in cff7751c.
 - Layout: observability/grafana/{definitions/{slis.yaml,dashboards.yaml,README.md(template reference),common.mjs(metric/label name map)}, tools/{generate.mjs,definitions.mjs(loader+validator+panel derivation),templates.mjs,yaml-lite.mjs,smoke-test.mjs,seed-metrics.mjs, *.test.js}, dashboards/*.json GENERATED, alerts GENERATED}. specs/grafana-dashboards-spec.md. Regenerate: node observability/grafana/tools/generate.mjs; check --check; npm test (171 pass).
@@ -38,7 +36,8 @@ Remaining: re-review, human live check, merge flow.
 
 # Run log
 
-- Run 26: spec-only rewrite per maintainer; 171 tests pass, --check clean; pushed 7b70f965.
+- Run 27: triggered on #619 (stale fallback); no code change; asked human to merge #620 / close #619.
+- Run 26: reviewer findings fixed (ratio_strict for Tier B credits; PR body rewritten); commit b17fc4a9; 173 tests.
 - Run 25 (PR #618 merged trigger): confirmed #618 was a fallback merged into #608 branch, not main; verified tests; no APPROVED review yet; status comment posted.
 - Run 24: YAML refactor + spec rewrite pushed (cff7751c); 171 tests, --check clean.
 - Run 23: reviewer COMMENTED at 6f5cfd3c; waiting on human live check.
