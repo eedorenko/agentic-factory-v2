@@ -1,6 +1,6 @@
 // A small, dependency-free parser for the YAML subset used by definitions/*.yaml.
 // The files stay standard YAML (any YAML 1.2 parser reads them the same way), so the
-// future `gh aw observability dashboards` CLI can read them with a real parser.
+// future `gh aw observability` CLI can read them with a real parser.
 //
 // Supported: block mappings and sequences, flow sequences/maps on one line, plain /
 // 'single' / "double" quoted scalars, numbers, true/false/null, `#` comments, and the

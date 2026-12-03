@@ -82,15 +82,17 @@ test('spec alert table matches the alerts in slis.yaml', async () => {
   assert.equal([...alerts.matchAll(/^\| `GhAw/gm)].length, named.length);
 });
 
-test('spec frames observability as monitoring plus troubleshooting and maps the tiers onto it', () => {
+test('spec frames observability as monitoring (metrics) versus troubleshooting (logs and traces) and scopes itself to monitoring', () => {
   const intro = section('### 1.1 Purpose', '### 1.2');
   assert.match(intro, /two dimensions/);
   assert.match(intro, /\*\*Measuring and monitoring\*\*/);
   assert.match(intro, /\*\*Troubleshooting\*\*/);
-  assert.match(intro, /\| \*\*Glance\*\* \| Monitoring \|/);
-  assert.match(intro, /\| \*\*Scan\*\* \| Monitoring \|/);
-  assert.match(intro, /\| \*\*Commit\*\* \| Troubleshooting \|/);
+  assert.match(intro, /logs and traces/);
+  for (const tier of ['Glance', 'Scan', 'Commit']) assert.match(intro, new RegExp(`\\| \\*\\*${tier}\\*\\* \\| Monitoring \\|`), `${tier} is a monitoring tier`);
+  assert.doesNotMatch(intro, /\| Troubleshooting \| /);
   assert.match(intro, /happiness factors, SLIs and SLOs/);
+  assert.ok(intro.includes('https://learn.microsoft.com/en-us/azure/iot-edge/how-to-observability'), 'cites the Azure IoT Edge reference');
+  assert.match(section('### 1.2 Scope', '## 2.'), /Troubleshooting with logs and traces/);
 });
 
 test('spec scopes every command under `gh aw observability dashboards`', () => {

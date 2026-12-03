@@ -17,7 +17,7 @@ sidebar:
 
 ## Abstract
 
-This specification defines how GitHub Agentic Workflows (gh-aw) operators observe a fleet of agentic workflows with Grafana. Observability has two dimensions: monitoring the fleet against what its consumers expect, and troubleshooting when that expectation is violated. The specification defines a declarative data model, in two YAML files with published JSON Schemas, for service level indicators (SLIs), service level objectives (SLOs), dashboards and alert rules. It also defines the processing model that turns those files into importable Grafana dashboard JSON and Prometheus alert rules, and the three-tier dashboard structure (glance, scan, commit) that the generator produces. It defines the experimental `gh aw observability dashboards` command group (`generate`, `validate`, `import`) that runs the processing model and publishes the result to Grafana.
+This specification defines how GitHub Agentic Workflows (gh-aw) operators observe a fleet of agentic workflows with Grafana. Observability has two dimensions: measuring and monitoring, done with metrics, and troubleshooting, done with logs and traces. This specification covers the first dimension only. It defines a declarative data model, in two YAML files with published JSON Schemas, for service level indicators (SLIs), service level objectives (SLOs), dashboards and alert rules. It also defines the processing model that turns those files into importable Grafana dashboard JSON and Prometheus alert rules, and the three-tier dashboard structure (glance, scan, commit) that the generator produces. It defines the experimental `gh aw observability dashboards` command group (`generate`, `validate`, `import`) that runs the processing model and publishes the result to Grafana.
 
 Dashboards start from what the consumers of gh-aw workflows expect (happiness factors) rather than from the list of available metrics. Every panel traces to a happiness factor, an SLI and an SLO. The source metrics are those emitted by gh-aw as OpenTelemetry metrics (`specs/otel-observability-spec.md`) and exported to Prometheus.
 
@@ -57,25 +57,27 @@ The `gh aw observability dashboards` command group (section 8) is a core deliver
 Observability of a fleet of agentic workflows has two dimensions:
 
 1. **Measuring and monitoring**: define what "expected behavior" means for the consumers of the fleet, instrument it with metrics, monitor those metrics against thresholds, and detect when the expectation is violated.
-2. **Troubleshooting**: when monitoring detects a violation, drill down to identify and locate the root cause.
+2. **Troubleshooting**: when monitoring detects a violation, drill down with correlated logs and distributed traces to identify the root cause.
+
+Measuring and monitoring is done with **metrics**. Troubleshooting is done with **logs and traces**. This specification builds the measuring and monitoring layer only: metrics-based dashboards and alerts. It is not the full observability stack. Troubleshooting with logs and traces is a separate future effort (section 1.2). The framing follows [SLO-OBSERVABILITY] (https://learn.microsoft.com/en-us/azure/iot-edge/how-to-observability).
 
 The first dimension is why this specification defines happiness factors, SLIs and SLOs. A happiness factor states what consumers expect, an SLI measures it, and an SLO says how much of it is enough. Without them a dashboard is a set of numbers with no meaning: nothing says whether a value is good or bad. A dashboard organised by metric answers "what is emitted?"; a dashboard organised by happiness factor answers "are the people relying on this fleet satisfied, and if not, where do I look?".
 
-The glance, scan and commit tiers map directly onto the two dimensions:
+The glance, scan and commit tiers are a monitoring pattern. All three are metrics-based:
 
 | Tier | Dimension | Question |
 |------|-----------|----------|
 | **Glance** | Monitoring | Is the fleet meeting expectations right now? |
 | **Scan** | Monitoring | Which workflows are not meeting them, and since when? |
-| **Commit** | Troubleshooting | Why is this workflow violating the SLO? |
+| **Commit** | Monitoring | Which workflow, job or model is behind the violation, and what do its metrics show? |
 
-Glance and scan detect and localise a violation of an SLO. Commit explains it. Alert rules (section 7) extend the monitoring dimension to times when nobody is looking at a dashboard. The methodology follows [SLO-OBSERVABILITY].
+Glance and scan detect and localise a violation of an SLO. Commit gets close to the root cause using metrics. Finding the "why" needs logs and traces, which are out of scope. Alert rules (section 7) extend monitoring to times when nobody is looking at a dashboard. The methodology follows [SLO-OBSERVABILITY].
 
 This specification applies it to the metrics gh-aw emits:
 
 1. **Glance**: one screen answers "is everything OK?".
 2. **Scan**: one dashboard per happiness factor answers "which workflows violate the SLO, and since when?".
-3. **Commit**: one dashboard answers "why is this workflow violating the SLO?".
+3. **Commit**: one dashboard answers "which workflow, job or model is behind the violation?", using metrics only.
 
 ### 1.2 Scope
 
@@ -94,7 +96,7 @@ This specification does NOT cover:
 
 - The emission of metrics by gh-aw (see `specs/otel-observability-spec.md`)
 - The OpenTelemetry collector or Prometheus deployment, beyond the prerequisites in section 9.3
-- Log and trace dashboards (only metrics are covered)
+- Troubleshooting with logs and traces, and log or trace dashboards. Only metrics-based monitoring is covered; `gh aw observability logs` and `traces` are possible future command groups
 - Signals that are not OpenTelemetry metrics, such as issue-board dwell time or rework cycles (Appendix B)
 - Provisioning Grafana, its data sources or its authentication
 
@@ -159,7 +161,7 @@ Normative requirements are additionally identified by a short requirement code o
 
 **Output directory**: The directory `gh aw observability dashboards generate` writes to; it holds `dashboards/*.json` and `alerts/alerts.rules.yml`.
 
-**Monitoring / troubleshooting**: The two dimensions of observability (section 1.1). Monitoring detects that an SLO is violated; troubleshooting locates the root cause.
+**Monitoring / troubleshooting**: The two dimensions of observability (section 1.1). Monitoring, done with metrics, detects that an SLO is violated and localises it. Troubleshooting, done with logs and traces, finds the root cause and is out of scope.
 
 **Definition schema**: A JSON Schema (Draft-07) that describes the structure of one definition file (section 4.3).
 
@@ -598,7 +600,7 @@ SLO thresholds in this version are defaults chosen without a measured baseline.
 
 ## 10. Compliance Testing
 
-Tests for the generator requirements (OBS-001 to OBS-031, OBS-043 and OBS-044) are implemented in the prototype (`observability/grafana/tools/`, run with `npm test`) and are ported to Go as part of the command. Tests for the command requirements (OBS-032 to OBS-042) are planned and are implemented with the command. A traceability test fails if a requirement is missing from the checklist, or if a listed test no longer exists.
+Tests for the generator requirements (OBS-001 to OBS-031 and OBS-043) are implemented in the prototype (`observability/grafana/tools/`, run with `npm test`) and are ported to Go as part of the command. Tests for the command requirements (OBS-032 to OBS-042) and for the JSON Schema requirement (OBS-044) are planned and are implemented with the command. A traceability test fails if a requirement is missing from the checklist, or if a listed test no longer exists.
 
 ### 10.1 Test Requirements
 
@@ -618,7 +620,6 @@ Tests for the generator requirements (OBS-001 to OBS-031, OBS-043 and OBS-044) a
 | T-OBS-012 | OBS-012 | Total tokens add cache writes, not cache reads | `total_tokens adds cache writes` |
 | T-OBS-013 | OBS-013 | Token types match the emitter | `token-type filters match the values gh-aw emits` |
 | T-OBS-026 | OBS-043 | Tier B ratios show no data while the metric is absent | `tier B ratio panels show no data` |
-| T-OBS-027 | OBS-044 | Definition files validate against the JSON Schemas, and the schemas reject unknown or malformed fields | `schemas validate the definition files` |
 | T-OBS-014 | OBS-014 | Fleet queries have no `$workflow` | `fleet queries carry no $workflow filter` |
 | T-OBS-015 | OBS-015 | Threshold steps put the SLO on the met side | `threshold steps colour the right side of the SLO` |
 | T-OBS-016 | OBS-016, OBS-017, OBS-031 | Glance banner and one stat per factor, linking to scan | `glance: telemetry banner plus five factor stat panels` |
@@ -680,7 +681,7 @@ OBS-027 to OBS-030 are verified by review: the generator imports no network or `
 | OBS-041 Import host, timeout, TLS and per-dashboard results | Planned (Go import test) | 1 | Required |
 | OBS-042 Verify semantics | Planned (Go import test) | 2 | Recommended |
 | OBS-043 Tier B ratios have no zero-fill | T-OBS-026 | 1 | Required |
-| OBS-044 JSON Schemas for definition files | T-OBS-027 | 1 | Required |
+| OBS-044 JSON Schemas for definition files | Planned (Go validate test) | 1 | Required |
 
 ---
 
@@ -790,9 +791,9 @@ Gaps found while designing the dashboards, checked against `specs/otel-observabi
 
 ### Version 0.3.0 (Working Draft) — 2026-12-03
 
-- Section 1.1 frames observability as two dimensions, measuring and monitoring, and troubleshooting, and maps glance and scan to monitoring and commit to troubleshooting. This is why happiness factors, SLIs and SLOs are defined.
+- Section 1.1 frames observability as two dimensions: measuring and monitoring (metrics), and troubleshooting (logs and traces). This specification covers monitoring only; glance, scan and commit are all monitoring tiers, and logs and traces are out of scope (section 1.2). This is why happiness factors, SLIs and SLOs are defined. Cites the Azure IoT Edge observability guidance.
 - Renamed the command group to `gh aw observability dashboards` (`generate`, `validate`, `import`), scoped by topic so that `gh aw observability logs`, `traces` and similar can be added later without breaking changes (section 8).
-- Added section 4.3 and requirement OBS-044: JSON Schemas (`slis.schema.json`, `dashboards.schema.json`) for the two definition files, used by `validate`. The prototype ships them in `observability/grafana/schemas/`.
+- Added section 4.3 and requirement OBS-044: JSON Schemas (`slis.schema.json`, `dashboards.schema.json`) for the two definition files, used by `validate`. The prototype ships them in `observability/grafana/schemas/`; the prototype loader does not read them, and the Go `validate` command does (OBS-037).
 
 ### Version 0.2.0 (Working Draft) — 2026-12-03
 
