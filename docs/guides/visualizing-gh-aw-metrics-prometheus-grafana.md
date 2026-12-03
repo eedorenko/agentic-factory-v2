@@ -177,7 +177,12 @@ Run these from the repository root with Node.js, on a checkout that contains the
 - **Smoke test.** Against a live Grafana and Prometheus. Without `--no-import` the script imports the dashboards with their original uids and `overwrite: true`. Grafana uids are organisation-wide, so the "gh-aw (test)" folder does not isolate them: an import would overwrite and move any existing dashboards with those uids, including local customisations. Run the default import mode only against a disposable Grafana. Against a live installation, pass `--no-import` (it runs the queries against the dashboards already imported):
 
   ```bash
+  # Live Grafana: do not import, only run the queries
   GRAFANA_URL=https://<host> GRAFANA_TOKEN=<service-account-token> PROM_DS_UID=<datasource-uid> \
+    node observability/grafana/tools/smoke-test.mjs --no-import
+
+  # Disposable Grafana only: imports the dashboards (overwrite: true), then runs the queries
+  GRAFANA_URL=http://localhost:3000 GRAFANA_TOKEN=<service-account-token> PROM_DS_UID=<datasource-uid> \
     node observability/grafana/tools/smoke-test.mjs
   ```
 
