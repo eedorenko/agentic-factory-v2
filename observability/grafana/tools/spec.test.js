@@ -82,14 +82,16 @@ test('spec alert table matches the alerts in slis.yaml', async () => {
   assert.equal([...alerts.matchAll(/^\| `GhAw/gm)].length, named.length);
 });
 
-test('spec frames observability as monitoring plus troubleshooting and maps the tiers onto it', () => {
+test('spec frames observability as monitoring (in scope) and troubleshooting (out of scope), with all tiers in monitoring', () => {
   const intro = section('### 1.1 Purpose', '### 1.2');
   assert.match(intro, /two dimensions/);
   assert.match(intro, /\*\*Measuring and monitoring\*\*/);
-  assert.match(intro, /\*\*Troubleshooting\*\*/);
-  assert.match(intro, /\| \*\*Glance\*\* \| Monitoring \|/);
-  assert.match(intro, /\| \*\*Scan\*\* \| Monitoring \|/);
-  assert.match(intro, /\| \*\*Commit\*\* \| Troubleshooting \|/);
+  assert.match(intro, /\*\*Troubleshooting\*\*, done with \*\*logs and traces\*\*/);
+  assert.match(intro, /covers the first dimension only/);
+  assert.match(intro, /out of scope/);
+  for (const tier of ['Glance', 'Scan', 'Commit']) assert.match(intro, new RegExp(`\\| \\*\\*${tier}\\*\\* \\| Monitoring \\|`), `${tier} is a monitoring tier`);
+  assert.doesNotMatch(intro, /\| Troubleshooting \|/, 'no tier is mapped to troubleshooting');
+  assert.ok(spec.includes('learn.microsoft.com/en-us/azure/iot-edge/how-to-observability'), 'Azure IoT Edge reference is cited');
   assert.match(intro, /happiness factors, SLIs and SLOs/);
 });
 

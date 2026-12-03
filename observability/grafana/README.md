@@ -30,14 +30,13 @@ definitions/slis.yaml            the SLI table (factor, PromQL template, SLO, am
 definitions/dashboards.yaml      dashboard structure: panels, order, links (declarative)
 definitions/README.md            the {{template}} vocabulary used by `expr` fields
 definitions/common.mjs           metric name map, labels, variables
-schemas/*.schema.json            JSON Schemas (Draft-07) for slis.yaml and dashboards.yaml, checked on every load
+schemas/*.schema.json            JSON Schemas (Draft-07) for slis.yaml and dashboards.yaml
 dashboards/*.json                generated, importable into Grafana (do not edit by hand)
 alerts/alerts.rules.yml          generated Prometheus alert rules, one per breached SLO
 tools/generate.mjs               YAML definitions -> dashboards and alerts (`--check` fails when stale)
 tools/definitions.mjs            loads and validates the YAML, derives SLI-driven panels
 tools/templates.mjs              expands {{template}} calls into PromQL
 tools/yaml-lite.mjs              dependency-free parser for the YAML subset the definitions use
-tools/schema-lite.mjs            dependency-free JSON Schema (draft-07 subset) checker used for the schemas
 tools/smoke-test.mjs             human-run: import into Grafana and run every query
 tools/seed-metrics.mjs           SYNTHETIC data server for trying the dashboards without real telemetry
 METRICS-PROPOSAL.md              upstream metric gaps (G1-G4)
