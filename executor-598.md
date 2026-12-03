@@ -1,36 +1,41 @@
 # State
 
 issue: #598
-branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics (local 6f5cfd3c on top of origin fc04fa56; pushed via push_to_pull_request_branch run 22)
-pr: #608 (title renamed to "[Executor #598] ..." so the push tool accepts it; was "Align token metrics...")
-phase: verification / review feedback
-checkpoint: Wait for @reviewer re-review of the new head. If APPROVED review exists (check get_reviews state), call merge_pr(608) and post a checkpoint comment; then Run B (move board Testing -> Done after merge). Human live check of gauges still pending.
-runs: 23
+branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics (local cff7751c on top of origin 6003f2ab; pushed via push_to_pull_request_branch run 24)
+pr: #608 (title "[Executor #598] ..." so the push tool accepts it)
+phase: verification / maintainer-feedback refactor delivered
+checkpoint: Wait for @reviewer re-review of the YAML refactor head. If APPROVED review exists (get_reviews state), merge_pr(608) + @executor comment; then Run B (Testing -> Done). Human k3d live check of smoke test + panel rendering still pending. Next possible work: any gh-aw maintainer follow-up (Go CLI phase is separate, not ours yet).
+runs: 24
 
 # Understanding
 
-- Layout: observability/grafana/{definitions/{slo,slo-dashboards,workflow-drilldown,common}.mjs, tools/{generate,smoke-test,seed-metrics}.mjs + generate.test.js, dashboards/*.json GENERATED, alerts GENERATED, README, METRICS-PROPOSAL}. specs/grafana-dashboards-spec.md. Regenerate: node observability/grafana/tools/generate.mjs; check with --check; npm test (141 pass).
-- Token contract (from contrib/gh-aw/actions/setup/js/model_costs.cjs): `input` includes cache reads, cache writes are separate. Emitter token types: input, output, input_cache_read, input_cache_write (otlp_metrics.cjs:436-439). Dashboards: total = input+output+cache_write; non-cache input = input - cache_read; cost = input*p_in + cache_read*(p_cr - p_in) + cache_write*p_cw + output*p_out.
+- Maintainer feedback (comment 2026-12-03, gh-aw#80841): YAML definitions (slis.yaml, dashboards.yaml) + {{template}} PromQL vocabulary, JS generator reads YAML, spec in W3C-style format with OBS-NNN ids. DONE in cff7751c.
+- Layout: observability/grafana/{definitions/{slis.yaml,dashboards.yaml,README.md(template reference),common.mjs(metric/label name map)}, tools/{generate.mjs,definitions.mjs(loader+validator+panel derivation),templates.mjs,yaml-lite.mjs,smoke-test.mjs,seed-metrics.mjs, *.test.js}, dashboards/*.json GENERATED, alerts GENERATED}. specs/grafana-dashboards-spec.md. Regenerate: node observability/grafana/tools/generate.mjs; check --check; npm test (171 pass).
+- Token contract: input includes cache reads; cache writes separate; types input/output/input_cache_read/input_cache_write.
+- Glance = banner + 5 stat panels (primary SLIs A2,R1,T1,Q1,C2). Gauge/worst-SLI code was removed (reviewer's dead-code finding).
+- spec.test.js enforces spec format, OBS ids sequential, checklist coverage, matrix "Test title contains" needles exist in tests, SLO/alert tables match slis.yaml. Keep needles in sync when renaming tests.
 - push_to_pull_request_branch needs repo=eedorenko/agentic-factory-v2 and PR title starting "[Executor".
-- promql-parser venv at /tmp/gh-aw/agent/v (ephemeral); all 100 dashboard targets parse.
+- Bash heredocs with backticks/$ are blocked by the sandbox: use create/edit tools for files. create can't overwrite: git rm first.
+- promql-parser venv at /tmp/gh-aw/agent/v (ephemeral); all 101 queries parse.
 
 # Plan
 
-Done in run 22: HIGH cache filter fix + seeder, token contract formulas, README, smoke-test counts variable errors, orZero parenthesised (C4), alert min-sample guards per SLI (agent jobs for R1/Q3, non-cancelled for A2/Q1), drilldown: jobs-completed keeps workflow label, failure numerators zero-filled, duration quantiles keep result label, new emitter-vs-filter test.
-Remaining: re-review, merge flow, human live check.
+Done run 24: YAML refactor, templates, spec rewrite, tests, regenerated output (semantically identical queries; changed: C2 suffix/decimals fix, matcher order/commas, ratio shape in drilldown, ASCII punctuation in descriptions), README fixes.
+Remaining: re-review, human live check, merge flow.
 
 # Decisions
 
-- Cache-write is additive to input (not subtracted), matching gh-aw cost model.
-- PR body to be refreshed only if reviewer asks (update_pull_request is limited to 1 per run; used it for title).
+- Own tiny YAML parser (yaml-lite.mjs) to keep repo dependency-free; verified identical to PyYAML on both files. Files stay standard YAML for the future Go CLI.
+- Drilldown also moved to dashboards.yaml (maintainers want all definitions declarative).
+- Scope (fleet/workflow) is supplied by caller ctx, not the template, so one SLI template serves glance and scan.
+- Drilldown failure-rate / failure-by-model now use {{ratio}} (zero-filled numerator, equivalent to prior or-zero form).
 
 # Failed approaches
 
-- Prior run's push failed due to PR title prefix; fixes were never on the branch.
+- Moving common.mjs into tools/ (reverted; it is the metric name map).
 
 # Run log
 
-- Run 23: reviewer COMMENTED (not APPROVED) at 6f5cfd3c; no code findings open; waiting on human k3d live check. No merge. Posted dormant status comment.
-- Run 22: reapplied and extended review fixes (6f5cfd3c), renamed PR, pushed.
-- Run 21: red gauges fix (e86bdadd).
-- Run 20: worst-SLI gauges.
+- Run 24: YAML refactor + spec rewrite pushed (cff7751c); 171 tests, --check clean.
+- Run 23: reviewer COMMENTED at 6f5cfd3c; waiting on human live check.
+- Run 22: reapplied review fixes (6f5cfd3c), renamed PR, pushed.
