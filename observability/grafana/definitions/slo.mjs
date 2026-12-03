@@ -161,7 +161,6 @@ export const SLIS = [
 ];
 
 export const SLI_BY_ID = new Map(SLIS.map((s) => [s.id, s]));
-export const sliIds = (factor) => SLIS.filter((s) => s.factor === factor).map((s) => s.id);
 const FLEET = { wf: false, by: '' };
 export const fleetExpr = (sli, extra = {}) => sli.expr({ ...FLEET, ...extra });
 export const workflowExpr = (sli, by = LABELS.workflow) => sli.expr({ wf: true, by });
