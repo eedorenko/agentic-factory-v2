@@ -413,4 +413,4 @@ EOF
 else
   printf '  OTLP        not exposed (--no-ngrok). In-cluster: otel-collector.%s.svc:4318\n' "$NAMESPACE"
 fi
-printf '\nTear everything down with: observability/quickstart.sh --destroy\n'
+printf '\nTear everything down with: observability/quickstart.sh --cluster %s --destroy\n' "$CLUSTER"

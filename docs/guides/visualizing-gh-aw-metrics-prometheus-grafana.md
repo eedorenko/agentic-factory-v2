@@ -37,7 +37,7 @@ flowchart LR
 
 ## Quickstart script
 
-`observability/quickstart.sh` runs the whole guide on a local, disposable cluster with one command. It needs `docker` (running), `kubectl`, `helm`, `jq`, `curl`, `k3d` or `kind`, and `ngrok` with an authtoken configured, and it checks for all of them up front. It also needs the dashboard toolkit (`observability/grafana/`), which is on the #608 branch until it merges (see section 4).
+`observability/quickstart.sh` runs the whole guide on a local, disposable cluster with one command. It needs `docker` (running), `kubectl`, `helm`, `jq`, `curl`, `k3d` or `kind`, and `ngrok`, and it checks up front that each tool exists. The ngrok authtoken (`ngrok config add-authtoken <token>`) is only checked when the tunnel starts. It also needs the dashboard toolkit (`observability/grafana/`), which is on the #608 branch until it merges (see section 4).
 
 ```bash
 observability/quickstart.sh            # create or update everything
