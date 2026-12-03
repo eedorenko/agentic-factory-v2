@@ -13,7 +13,7 @@ thresholds, and are organised **glance -> scan -> commit**.
 | Scan | `gh-aw / SLO Throughput` | Is work getting done, relative to the fleet's own baseline? |
 | Scan | `gh-aw / SLO Quality` | Which workflows fail, error, or end incomplete? |
 | Scan | `gh-aw / SLO Cost efficiency` | Which workflows burn tokens without matching output? |
-| Commit | `gh-aw / Workflow Drilldown` | Why is this workflow violating an SLO? |
+| Commit | `gh-aw / Workflow Drilldown` | Which job or model is behind this workflow's SLO violation? |
 
 Start at the overview: a telemetry-health banner and one stat per happiness factor (Availability,
 Responsiveness, Throughput, Quality, Cost efficiency). Each stat shows that factor's primary SLI against its

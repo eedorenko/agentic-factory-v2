@@ -222,7 +222,7 @@ dashboards:
   # ------------------------------------------------------------------ commit
   - uid: gh-aw-workflow-drilldown
     title: "gh-aw / Workflow Drilldown"
-    description: "Commit: why is this workflow violating an SLO? Pick a workflow, job and model; links out to its GitHub Actions run list for run-level root cause."
+    description: "Commit: which job or model is behind this workflow's SLO violation? Pick a workflow, job and model; links out to its GitHub Actions run list for run-level detail."
     tier: commit
     tags: [slo, commit]
     variables: [workflow, job, model, result, gh_repo, price_in, price_out, price_cache_read, price_cache_write]
