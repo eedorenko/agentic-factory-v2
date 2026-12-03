@@ -130,7 +130,7 @@
       "id": 1,
       "type": "table",
       "title": "Availability SLIs per workflow (worst first, click a workflow to drill down)",
-      "description": "Question: Which workflows violate the Availability SLOs? Cells are coloured against the SLO; \"Jobs in window\" shows the sample size.\nMetrics: Tier A: emitted by gh-aw.\nSLI: A2.",
+      "description": "Which workflows are violating the Availability SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Jobs in window\" is the number of runs in the selected SLO window — low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: A2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -278,7 +278,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "A1 Fleet liveness vs SLO",
-      "description": "Question: When did fleet liveness cross its SLO? Rolling $slo_window value; honours the Workflow variable.\nMetrics: Tier A: emitted by gh-aw.\nSLI: A1.\nSLO: ≥ 1.",
+      "description": "A1 Fleet liveness: jobs reported in the last 6h. SLO: SLO: ≥ 1.. Red dashed line = SLO threshold. [Tier A]\nSLI: A1.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -376,7 +376,7 @@
       "id": 3,
       "type": "timeseries",
       "title": "A2 Timeout ratio vs SLO",
-      "description": "Question: When did timeout ratio cross its SLO? Rolling $slo_window value; honours the Workflow variable.\nMetrics: Tier A: emitted by gh-aw.\nSLI: A2.\nSLO: ≤ 2% (amber ≤ 4%).",
+      "description": "A2 Timeout ratio: jobs ending timed_out / non-cancelled jobs. SLO: SLO: ≤ 2% (amber ≤ 4%).. Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: A2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -514,7 +514,7 @@
       "id": 4,
       "type": "timeseries",
       "title": "A4 Telemetry health vs SLO",
-      "description": "Question: When did telemetry health cross its SLO? Rolling $slo_window value; honours the Workflow variable.\nMetrics: Tier A: emitted by gh-aw.\nSLI: A4.\nSLO: ≤ 0.",
+      "description": "A4 Telemetry health: OTLP export failures in the last hour (trust gate: when red, every other tile may be understated). SLO: SLO: ≤ 0.. Red dashed line = SLO threshold. [Tier A]\nSLI: A4.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -612,7 +612,7 @@
       "id": 5,
       "type": "table",
       "title": "A3 Silent workflows (active in 7d, silent in 24h)",
-      "description": "Question: Which workflows ran in the last 7 days but not in the last 24 hours? Informational: event-driven workflows are legitimately quiet.\nMetrics: Tier A: emitted by gh-aw.\nSLI: A3.\nNo SLO (informational).",
+      "description": "A3 Silent workflows: workflows that ran in the last 7 days but have not run in the last 24 hours. Informational — event-driven workflows are legitimately quiet between triggers. [Tier A]\nSLI: A3.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"

@@ -130,7 +130,7 @@
       "id": 1,
       "type": "table",
       "title": "Throughput SLIs per workflow (worst first, click a workflow to drill down)",
-      "description": "Question: Which workflows violate the Throughput SLOs? Cells are coloured against the SLO; \"Jobs in window\" shows the sample size.\nMetrics: Tier A: emitted by gh-aw.\nSLI: T1, T2.",
+      "description": "Which workflows are violating the Throughput SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Jobs in window\" is the number of runs in the selected SLO window — low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: T1, T2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -383,7 +383,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "T1 Throughput vs baseline vs SLO",
-      "description": "Question: When did throughput vs baseline cross its SLO? Rolling $slo_window value; honours the Workflow variable.\nMetrics: Tier A: emitted by gh-aw.\nSLI: T1.\nSLO: ≥ 60% (amber ≥ 40%).",
+      "description": "T1 Throughput vs baseline: successful agent runs in the last 24h / 7d daily average. SLO: SLO: ≥ 60% (amber ≥ 40%).. Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: T1.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -521,7 +521,7 @@
       "id": 3,
       "type": "timeseries",
       "title": "T2 Productive outputs per agent run vs SLO",
-      "description": "Question: When did productive outputs per agent run cross its SLO? Rolling $slo_window value; honours the Workflow variable.\nMetrics: Tier A: emitted by gh-aw.\nSLI: T2.\nSLO: ≥ 0.5 (amber ≥ 0.3).",
+      "description": "T2 Productive outputs per agent run: non-noop safe outputs / agent runs. SLO: SLO: ≥ 0.5 (amber ≥ 0.3).. Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: T2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -660,7 +660,7 @@
       "id": 4,
       "type": "timeseries",
       "title": "Safe-output items per hour by type",
-      "description": "Question: What kinds of output are workflows producing? \"Issues completed\" has no metric; PR and merge counts are a repo-specific proxy, not an SLO.\nMetrics: Tier A: emitted by gh-aw.\nSLI: T2.",
+      "description": "Safe-output items produced per hour, broken down by type. Shows what the fleet is delivering over time. PR and merge counts are a repo-specific proxy; they are not an SLO. [Tier A]\nSLI: T2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"

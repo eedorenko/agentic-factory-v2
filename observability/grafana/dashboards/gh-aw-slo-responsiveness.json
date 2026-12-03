@@ -130,7 +130,7 @@
       "id": 1,
       "type": "table",
       "title": "Responsiveness SLIs per workflow (worst first, click a workflow to drill down)",
-      "description": "Question: Which workflows violate the Responsiveness SLOs? Cells are coloured against the SLO; \"Jobs in window\" shows the sample size.\nMetrics: Tier A: emitted by gh-aw.\nSLI: R1, R2.",
+      "description": "Which workflows are violating the Responsiveness SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Jobs in window\" is the number of runs in the selected SLO window — low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: R1, R2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -303,7 +303,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "R1 Agent job p95 duration vs SLO",
-      "description": "Question: When did agent job p95 duration cross its SLO? Rolling $slo_window value; honours the Workflow variable.\nMetrics: Tier A: emitted by gh-aw.\nSLI: R1, R2.\nSLO: ≤ 20 min (amber ≤ 25 min).",
+      "description": "R1 Agent job p95 duration: p95 duration of agent jobs. SLO: SLO: ≤ 20 min (amber ≤ 25 min).. Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: R1, R2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -452,7 +452,7 @@
       "id": 3,
       "type": "heatmap",
       "title": "Agent job duration distribution",
-      "description": "Question: Where does agent job time cluster, and is a slow tail forming? Default buckets are coarse above 1 hour.\nMetrics: Tier A: emitted by gh-aw.\nSLI: R1.",
+      "description": "Agent job duration heatmap: shows where job durations cluster across time. A growing dark band at the top means a slow tail is forming — jobs are taking longer. [Tier A]\nSLI: R1.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"

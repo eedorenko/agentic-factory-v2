@@ -20,7 +20,7 @@ function flattenPanels(dashboard) {
   return out;
 }
 
-const queriesOf = (panel) => panel.targets.map((t) => t.expr);
+const queriesOf = (panel) => (panel.targets ?? []).map((t) => t.expr);
 
 test('committed dashboard JSON is fresh', () => {
   const files = readdirSync(DASHBOARD_DIR).filter((f) => f.endsWith('.json')).sort();
@@ -96,41 +96,24 @@ test('threshold steps colour the right side of the SLO', () => {
   assert.equal(thresholdSteps(SLI_BY_ID.get('A3')), null);
 });
 
-test('glance: telemetry banner plus five factor gauges showing the worst SLI value, each linking to its scan dashboard', () => {
+test('glance: telemetry banner plus five factor stat panels each showing a primary SLI, linking to its scan dashboard', () => {
   const glance = byUid('gh-aw-slo-overview');
-  assert.equal(glance.panels.length, 6, 'banner + 5 factor panels, nothing else');
+  assert.equal(glance.panels.length, 6, 'banner + 5 factor stats');
   const banner = glance.panels.filter((p) => p.title.startsWith('Telemetry health'));
   assert.equal(banner.length, 1, 'A4 banner');
   assert.equal(banner[0].gridPos.y, 0, 'banner is row 0');
-  const factors = glance.panels.filter((p) => p !== banner[0]);
+  const factors = glance.panels.filter((p) => p.type === 'stat' && !p.title.startsWith('Telemetry'));
   assert.deepEqual(factors.map((p) => p.title), Object.values(FACTORS).map((f) => f.label));
   assert.equal(new Set(factors.map((p) => p.gridPos.y)).size, 1, 'factor panels share one row');
   assert.ok(factors.every((p) => p.gridPos.y >= banner[0].gridPos.h), 'factor row is below the banner');
-  for (const [factor, f] of Object.entries(FACTORS)) {
+  for (const [, f] of Object.entries(FACTORS)) {
     const p = factors.find((x) => x.title === f.label);
-    assert.equal(p.type, 'gauge', `${p.title} is a gauge`);
+    assert.equal(p.type, 'stat', `${p.title} is a stat`);
     assert.ok(p.fieldConfig.defaults.links[0].url.includes(f.uid), `${p.title} links to its scan dashboard`);
-    const slis = gaugeSlis(factor);
-    assert.equal(p.targets.length, slis.length, `${p.title}: one query per SLI`);
-    assert.equal(p.fieldConfig.overrides.length, slis.length, `${p.title}: one override per SLI`);
-    slis.forEach((s, i) => {
-      const ref = String.fromCharCode(65 + i);
-      assert.equal(p.targets[i].refId, ref);
-      assert.equal(p.targets[i].legendFormat, gaugeLabel(s), `${s.id} legend names the SLI and its SLO`);
-      const o = p.fieldConfig.overrides.find((x) => x.matcher.id === 'byFrameRefID' && x.matcher.options === ref);
-      assert.ok(o, `${p.title}: override for ${s.id}`);
-      const prop = (id) => o.properties.find((x) => x.id === id).value;
-      assert.equal(prop('unit'), s.suffix ? `suffix:${s.suffix}` : s.unit, `${s.id} unit`);
-      assert.deepEqual([prop('min'), prop('max')], s.range);
-      const steps = prop('thresholds').steps;
-      assert.ok(steps.length >= 2, `${s.id} has colour boundaries, not just a base colour`);
-      assert.equal(steps[0].color, s.dir === 'min' ? 'red' : 'green', `${s.id} base colour`);
-      assert.equal(steps.at(-1).color, s.dir === 'min' ? 'green' : 'red', `${s.id} far-side colour`);
-    });
-    // Panel defaults (what shows when an override cannot match) already carry real scale and thresholds.
-    const d = p.fieldConfig.defaults;
-    assert.deepEqual([d.min, d.max], slis[0].range, `${p.title}: default range matches its first SLI`);
-    assert.ok(d.thresholds.steps.length >= 2, `${p.title}: default thresholds have boundaries`);
+    assert.equal(p.targets.length, 1, `${p.title}: one query for the primary SLI`);
+    assert.match(p.targets[0].legendFormat, /SLO/, `${p.title}: legend includes SLO target`);
+    assert.ok(p.fieldConfig.defaults.thresholds.steps.length >= 2, `${p.title}: has colour thresholds`);
+    assert.equal(p.options.textMode, 'value_and_name', `${p.title}: shows value and SLI name`);
   }
 });
 
@@ -256,7 +239,8 @@ for (const { def, json } of dashboards) {
 
   test(`${def.uid}: every panel has description, unit, datasource variable and noValue`, () => {
     for (const { panel } of panels) {
-      assert.match(panel.description, /^Question: .+/, panel.title);
+      if (panel.type === 'text') continue;
+      assert.ok(panel.description.length > 0, `${panel.title} has no description`);
       assert.match(panel.description, /Tier [AB]/, panel.title);
       assert.ok(panel.fieldConfig.defaults.unit, `${panel.title} unit`);
       assert.equal(panel.fieldConfig.defaults.noValue, 'No data');

@@ -20,15 +20,16 @@ function steps(sli) {
 
 // ---------------------------------------------------------------- glance
 
+// primarySli: the one SLI shown on the overview stat. Others visible on the scan dashboard.
 const COLUMNS = [
-  { factor: 'availability', x: 0, w: 5 },
-  { factor: 'responsiveness', x: 5, w: 5 },
-  { factor: 'throughput', x: 10, w: 5 },
-  { factor: 'quality', x: 15, w: 5 },
-  { factor: 'cost', x: 20, w: 4 },
+  { factor: 'availability',   x: 0,  w: 5, primarySli: 'A2' },
+  { factor: 'responsiveness', x: 5,  w: 5, primarySli: 'R1' },
+  { factor: 'throughput',     x: 10, w: 4, primarySli: 'T1' },
+  { factor: 'quality',        x: 14, w: 5, primarySli: 'Q1' },
+  { factor: 'cost',           x: 19, w: 5, primarySli: 'C2' },
 ];
 
-// Banner 3 rows, then one row of 5 factor gauges.
+// Banner 3 rows, then one row of 5 factor stat panels.
 const BANNER_H = 3;
 const FACTOR_H = 9;
 
@@ -54,42 +55,24 @@ function overview() {
   ];
   for (const col of COLUMNS) {
     const f = FACTORS[col.factor];
-    const slis = gaugeSlis(col.factor);
-    // The gauge shows whichever SLI of the factor is closest to (or past) its SLO. Each SLI is its own
-    // query (refId A, B, ...) and brings its unit, range and thresholds through a byFrameRefID override.
-    const targets = worstSliTargets(col.factor);
-    const settings = (s) => {
-      const t = gaugeSteps(s);
-      const props = [
-        { id: 'unit', value: gaugeUnit(s) },
-        { id: 'min', value: s.range[0] },
-        { id: 'max', value: s.range[1] },
-        { id: 'thresholds', value: { mode: 'absolute', steps: [{ color: t.base, value: null }, ...t.steps.map(([value, color]) => ({ color, value }))] } },
-      ];
-      if (s.decimals !== undefined) props.push({ id: 'decimals', value: s.decimals });
-      return props;
-    };
-    const overrides = targets.map((t, i) => ({ matcher: { id: 'byFrameRefID', options: String.fromCharCode(65 + i) }, properties: settings(t.sli) }));
-    const first = slis[0];
-    const firstSteps = gaugeSteps(first);
+    const s = SLI_BY_ID.get(col.primarySli);
+    const t = thresholdSteps(s);
     panels.push({
       title: f.label,
-      viz: 'gauge',
-      unit: gaugeUnit(first),
-      min: first.range[0],
-      max: first.range[1],
-      thresholds: firstSteps.steps,
-      thresholdBase: firstSteps.base,
-      slis: slis.map((s) => s.id),
+      viz: 'stat',
+      unit: s.unit,
+      thresholds: t ? t.steps : undefined,
+      thresholdBase: t ? t.base : undefined,
+      textMode: 'value_and_name',
+      sparkline: false,
       at: { x: col.x, y: BANNER_H },
       w: col.w,
       h: FACTOR_H,
       links: [scanLink(col.factor)],
-      question: `Are users happy with ${f.label}: ${f.happy}? Shows the actual value of the SLI closest to breaching its SLO (smallest headroom), named under the gauge with its SLO. Threshold markers: red = SLO breached, yellow = approaching, green = comfortable. Click to scan which workflows violate it.`,
+      question: `${s.id} ${s.title}: ${s.definition}. SLO: ${sloText(s)}. Click to scan by workflow.`,
       tier: 'A',
-      ignores: 'workflow, job, model (fleet level)',
-      targets: targets.map((t) => ({ expr: t.expr, legend: t.legend })),
-      overrides,
+      slis: [s.id],
+      targets: [{ expr: fleetExpr(s), legend: gaugeLabel(s) }],
     });
   }
   return {
@@ -136,7 +119,7 @@ function workflowTable(factor, ids, extraTargets = []) {
     w: 24,
     h: 9,
     slis: ids,
-    question: `Which workflows violate the ${FACTORS[factor].label} SLOs? Cells are coloured against the SLO; "Jobs in window" shows the sample size.`,
+    question: `Which workflows are violating the ${FACTORS[factor].label} SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. "Jobs in window" is the number of runs in the selected SLO window — low counts mean less statistical confidence. Click a workflow name to drill down.`,
     tier: 'A',
     instant: true,
     transformations: [
@@ -170,8 +153,7 @@ function sliSeries(id, withIds = []) {
     w: 12,
     h: 8,
     slis: [id, ...withIds],
-    question: `When did ${s.title.toLowerCase()} cross its SLO? Rolling ${'$slo_window'} value; honours the Workflow variable.`,
-    note: sloText(s),
+    question: `${s.id} ${s.title}: ${s.definition}. SLO: ${sloText(s)}. Red dashed line = SLO threshold${s.amber !== undefined ? ', orange dashed = amber warning margin' : ''}.`,
     tier: 'A',
     overrides,
     targets,
@@ -197,8 +179,7 @@ const SCAN = {
         w: 12,
         h: 8,
         slis: ['A3'],
-        question: 'Which workflows ran in the last 7 days but not in the last 24 hours? Informational: event-driven workflows are legitimately quiet.',
-        note: sloText(SLI_BY_ID.get('A3')),
+        question: 'A3 Silent workflows: workflows that ran in the last 7 days but have not run in the last 24 hours. Informational — event-driven workflows are legitimately quiet between triggers.',
         tier: 'A',
         instant: true,
         transformations: [{ id: 'organize', options: { excludeByName: { Time: true }, renameByName: { Value: 'Jobs in 7d' } } }],
@@ -218,7 +199,7 @@ const SCAN = {
         w: 12,
         h: 8,
         slis: ['R1'],
-        question: 'Where does agent job time cluster, and is a slow tail forming? Default buckets are coarse above 1 hour.',
+        question: 'Agent job duration heatmap: shows where job durations cluster across time. A growing dark band at the top means a slow tail is forming — jobs are taking longer.',
         tier: 'A',
         targets: [{ expr: heat, legend: '{{le}}' }],
       },
@@ -241,7 +222,7 @@ const SCAN = {
         w: 24,
         h: 8,
         slis: ['T2'],
-        question: 'What kinds of output are workflows producing? "Issues completed" has no metric; PR and merge counts are a repo-specific proxy, not an SLO.',
+        question: 'Safe-output items produced per hour, broken down by type. Shows what the fleet is delivering over time. PR and merge counts are a repo-specific proxy; they are not an SLO.',
         tier: 'A',
         targets: [{ expr: hourly(`rate(${counter('outputItems', FJ)}[${RATE}])`, LABELS.outputType), legend: `{{${LABELS.outputType}}}` }],
       },
@@ -262,7 +243,7 @@ const SCAN = {
         w: 12,
         h: 8,
         slis: ['Q1'],
-        question: 'How does the result mix (success, failure, timed_out, cancelled) change over time?',
+        question: 'Job outcome mix over time: shows how many jobs per hour ended as success, failure, timed_out, or cancelled. A growing failure or timed_out band indicates a quality problem.',
         tier: 'A',
         targets: [{ expr: hourly(`rate(${count('jobDuration')}${FJ}[${RATE}])`, LABELS.result), legend: `{{${LABELS.result}}}` }],
       },
@@ -273,7 +254,7 @@ const SCAN = {
         w: 12,
         h: 8,
         slis: ['Q1'],
-        question: 'Why do agent invocations fail? Only invocations with a non-empty error_type are counted.',
+        question: 'Agent failure breakdown by error type: what is causing agent invocations to fail? Only invocations that reported a non-empty error_type are counted.',
         tier: 'A',
         targets: [{ expr: sum(`increase(${count('agentDuration')}{${W}=~"$workflow",${ET}!=""}[$slo_window])`, ET), legend: `{{${ET}}}` }],
       },
@@ -295,7 +276,7 @@ const SCAN = {
         w: 12,
         h: 8,
         slis: ['C2'],
-        question: 'Where do tokens go over time? Input already includes cache reads, so non-cache input = input - cache read; cache writes are a separate series.',
+        question: 'Token consumption per hour broken down by type (input, cache read, cache write, output). Non-cache input = input minus cache reads and writes — the tokens that actually cost full price.',
         tier: 'A',
         targets: [
           { expr: `${nonCacheInput(FJ, RATE, 'rate')} * 3600`, legend: 'input (non-cache)' },
@@ -311,7 +292,7 @@ const SCAN = {
         w: 12,
         h: 8,
         slis: ['C2'],
-        question: 'How does estimated spend evolve? Tokens x the price variables (USD per 1M tokens, default 0); not an SLO.',
+        question: 'Estimated dollar cost per hour: token counts multiplied by the price variables (USD per 1M tokens, default 0 — set them to see real cost). Informational, not an SLO.',
         tier: 'A',
         targets: [{ expr: costExpr(FJ, RATE, '', 'rate'), legend: 'cost / hour' }],
       },

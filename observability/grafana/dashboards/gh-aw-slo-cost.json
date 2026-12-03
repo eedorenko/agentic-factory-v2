@@ -202,7 +202,7 @@
       "id": 1,
       "type": "table",
       "title": "Cost efficiency SLIs per workflow (worst first, click a workflow to drill down)",
-      "description": "Question: Which workflows violate the Cost efficiency SLOs? Cells are coloured against the SLO; \"Jobs in window\" shows the sample size.\nMetrics: Tier A: emitted by gh-aw.\nSLI: C1, C2, C3.",
+      "description": "Which workflows are violating the Cost efficiency SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Jobs in window\" is the number of runs in the selected SLO window — low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: C1, C2, C3.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -460,7 +460,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "C1 Tokens per productive output vs baseline vs SLO",
-      "description": "Question: When did tokens per productive output vs baseline cross its SLO? Rolling $slo_window value; honours the Workflow variable.\nMetrics: Tier A: emitted by gh-aw.\nSLI: C1.\nSLO: ≤ 1.5× (amber ≤ 2×).",
+      "description": "C1 Tokens per productive output vs baseline: (tokens / non-noop outputs over 7d) / (same over 28d). SLO: SLO: ≤ 1.5× (amber ≤ 2×).. Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: C1.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -599,7 +599,7 @@
       "id": 3,
       "type": "timeseries",
       "title": "C2 Burn rate vs baseline vs SLO",
-      "description": "Question: When did burn rate vs baseline cross its SLO? Rolling $slo_window value; honours the Workflow variable.\nMetrics: Tier A: emitted by gh-aw.\nSLI: C2.\nSLO: ≤ 2× (amber ≤ 3×).",
+      "description": "C2 Burn rate vs baseline: tokens in the last 24h / 7d daily average. SLO: SLO: ≤ 2× (amber ≤ 3×).. Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: C2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -738,7 +738,7 @@
       "id": 4,
       "type": "timeseries",
       "title": "C3 Cache hit ratio vs SLO",
-      "description": "Question: When did cache hit ratio cross its SLO? Rolling $slo_window value; honours the Workflow variable.\nMetrics: Tier A: emitted by gh-aw.\nSLI: C3.\nSLO: ≥ 40% (amber ≥ 20%).",
+      "description": "C3 Cache hit ratio: cache-read tokens / input tokens. SLO: SLO: ≥ 40% (amber ≥ 20%).. Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: C3.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -876,7 +876,7 @@
       "id": 5,
       "type": "timeseries",
       "title": "C4 Credit and rate-limit events vs SLO",
-      "description": "Question: When did credit and rate-limit events cross its SLO? Rolling $slo_window value; honours the Workflow variable.\nMetrics: Tier A: emitted by gh-aw.\nSLI: C4.\nSLO: ≤ 0.",
+      "description": "C4 Credit and rate-limit events: AI credit limit-exceeded plus rate-limit errors. SLO: SLO: ≤ 0.. Red dashed line = SLO threshold. [Tier A]\nSLI: C4.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -974,7 +974,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "Tokens per hour by type",
-      "description": "Question: Where do tokens go over time? Input already includes cache reads, so non-cache input = input - cache read; cache writes are a separate series.\nMetrics: Tier A: emitted by gh-aw.\nSLI: C2.",
+      "description": "Token consumption per hour broken down by type (input, cache read, cache write, output). Non-cache input = input minus cache reads and writes — the tokens that actually cost full price. [Tier A]\nSLI: C2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -1068,7 +1068,7 @@
       "id": 7,
       "type": "timeseries",
       "title": "Estimated cost per hour (optional)",
-      "description": "Question: How does estimated spend evolve? Tokens x the price variables (USD per 1M tokens, default 0); not an SLO.\nMetrics: Tier A: emitted by gh-aw.\nSLI: C2.",
+      "description": "Estimated dollar cost per hour: token counts multiplied by the price variables (USD per 1M tokens, default 0 — set them to see real cost). Informational, not an SLO. [Tier A]\nSLI: C2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"

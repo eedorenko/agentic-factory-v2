@@ -18,10 +18,9 @@ const DS = { type: 'prometheus', uid: '${ds}' };
 const GRID_WIDTH = 24;
 
 export function panelDescription(panel) {
-  const tier = panel.tier === 'B' ? 'Tier B: not emitted by gh-aw yet' : 'Tier A: emitted by gh-aw';
-  const lines = [`Question: ${panel.question}`, `Metrics: ${tier}.`];
+  const tierTag = panel.tier === 'B' ? ' [Tier B]' : ' [Tier A]';
+  const lines = [panel.question + tierTag];
   if (panel.slis?.length) lines.push(`SLI: ${panel.slis.join(', ')}.`);
-  if (panel.ignores) lines.push(`Ignores variables: ${panel.ignores}.`);
   if (panel.note) lines.push(panel.note);
   return lines.join('\n');
 }
@@ -68,7 +67,8 @@ function options(panel) {
       return {
         reduceOptions: { calcs: ['lastNotNull'], fields: '', values: false },
         showThresholdMarkers: true,
-        showThresholdLabels: true,
+        showThresholdLabels: false,
+        textMode: 'value',
         orientation: 'auto',
         minVizHeight: 75,
         minVizWidth: 75,
@@ -104,12 +104,23 @@ function options(panel) {
         legend: { displayMode: 'list', placement: 'bottom', showLegend: true },
         tooltip: { mode: 'multi', sort: 'desc' },
       };
+    case 'text':
+      return { mode: 'markdown', content: panel.content ?? '' };
     default:
       throw new Error(`unknown viz: ${panel.viz}`);
   }
 }
 
 function buildPanel(panel, id, gridPos) {
+  if (panel.viz === 'text') {
+    return {
+      id,
+      type: 'text',
+      title: panel.title,
+      gridPos,
+      options: options(panel),
+    };
+  }
   const isTable = panel.viz === 'table';
   const instant = panel.instant ?? (['stat', 'gauge', 'bargauge', 'piechart', 'table'].includes(panel.viz) && !panel.sparkline);
   const targets = panel.targets.map((t, i) => ({

@@ -280,7 +280,7 @@
       "id": 1,
       "type": "stat",
       "title": "Jobs completed",
-      "description": "Question: How many jobs of this workflow finished in the selected range?\nMetrics: Tier A: emitted by gh-aw.\nIgnores variables: model.",
+      "description": "How many jobs of this workflow finished in the selected range? [Tier A]",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -339,7 +339,7 @@
       "id": 2,
       "type": "stat",
       "title": "Job failure rate",
-      "description": "Question: What share of this workflow's jobs ended in failure, timeout or cancellation? No data (not 0%) when nothing ran.\nMetrics: Tier A: emitted by gh-aw.\nIgnores variables: model, result.",
+      "description": "What share of this workflow's jobs ended in failure, timeout or cancellation? No data (not 0%) when nothing ran. [Tier A]",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -408,7 +408,7 @@
       "id": 3,
       "type": "stat",
       "title": "p95 job duration",
-      "description": "Question: How long do the slowest 5% of jobs take? Default buckets are coarse above 1 hour.\nMetrics: Tier A: emitted by gh-aw.",
+      "description": "How long do the slowest 5% of jobs take? Default buckets are coarse above 1 hour. [Tier A]",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -460,7 +460,7 @@
       "id": 4,
       "type": "stat",
       "title": "Turns p50 / p95",
-      "description": "Question: How many agent turns does a typical and a slow run take? Default buckets are coarse above 30 turns (see METRICS-PROPOSAL.md).\nMetrics: Tier A: emitted by gh-aw.\nIgnores variables: model.",
+      "description": "How many agent turns does a typical and a slow run take? Default buckets are coarse above 30 turns (see METRICS-PROPOSAL.md). [Tier A]",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -523,7 +523,7 @@
       "id": 5,
       "type": "timeseries",
       "title": "Job duration p50 / p95 by result",
-      "description": "Question: Is job duration drifting up, and do failures take longer than successes?\nMetrics: Tier A: emitted by gh-aw.",
+      "description": "Is job duration drifting up, and do failures take longer than successes? [Tier A]",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -591,7 +591,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "Jobs per hour by result",
-      "description": "Question: When did failures, timeouts and cancellations happen?\nMetrics: Tier A: emitted by gh-aw.",
+      "description": "When did failures, timeouts and cancellations happen? [Tier A]",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -652,7 +652,7 @@
       "id": 7,
       "type": "bargauge",
       "title": "Errors by job",
-      "description": "Question: Which job of this workflow (agent, detection, safe_outputs, ...) produces the errors?\nMetrics: Tier A: emitted by gh-aw.\nIgnores variables: result.",
+      "description": "Which job of this workflow (agent, detection, safe_outputs, ...) produces the errors? [Tier A]",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -703,7 +703,7 @@
       "id": 8,
       "type": "bargauge",
       "title": "Agent failures by error type",
-      "description": "Question: Why do agent invocations fail? Only invocations with a non-empty error_type are counted.\nMetrics: Tier A: emitted by gh-aw.",
+      "description": "Why do agent invocations fail? Only invocations with a non-empty error_type are counted. [Tier A]",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -754,7 +754,7 @@
       "id": 9,
       "type": "bargauge",
       "title": "Agent failure ratio by model",
-      "description": "Question: Which models see the most failed agent invocations?\nMetrics: Tier A: emitted by gh-aw.",
+      "description": "Which models see the most failed agent invocations? [Tier A]",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -807,7 +807,7 @@
       "id": 10,
       "type": "timeseries",
       "title": "Tool calls per hour by status",
-      "description": "Question: How many tool calls succeed (\"ok\") vs fail (\"error\")? Job-level aggregate: tool name is not a metric attribute.\nMetrics: Tier A: emitted by gh-aw.\nIgnores variables: model.",
+      "description": "How many tool calls succeed (\"ok\") vs fail (\"error\")? Job-level aggregate: tool name is not a metric attribute. [Tier A]",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -868,7 +868,7 @@
       "id": 11,
       "type": "timeseries",
       "title": "Agent duration p50 / p95",
-      "description": "Question: Is agent invocation time drifting?\nMetrics: Tier A: emitted by gh-aw.",
+      "description": "Is agent invocation time drifting? [Tier A]",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -936,7 +936,7 @@
       "id": 12,
       "type": "timeseries",
       "title": "Tokens by type",
-      "description": "Question: Where do tokens go over time? Input already includes cache reads, so non-cache input = input - cache read; cache writes are a separate series.\nMetrics: Tier A: emitted by gh-aw.\nIgnores variables: model.",
+      "description": "Where do tokens go over time? Input already includes cache reads, so non-cache input = input - cache read; cache writes are a separate series. [Tier A]",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -1030,7 +1030,7 @@
       "id": 13,
       "type": "piechart",
       "title": "Tokens by model",
-      "description": "Question: Which models consume the tokens (input + output)?\nMetrics: Tier A: emitted by gh-aw.",
+      "description": "Which models consume the tokens (input + output)? [Tier A]",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -1086,7 +1086,7 @@
       "id": 14,
       "type": "timeseries",
       "title": "Safe-output items by type",
-      "description": "Question: What kinds of output does this workflow produce?\nMetrics: Tier A: emitted by gh-aw.\nIgnores variables: model.",
+      "description": "What kinds of output does this workflow produce? [Tier A]",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -1147,7 +1147,7 @@
       "id": 15,
       "type": "timeseries",
       "title": "Estimated cost per hour",
-      "description": "Question: How does estimated spend evolve?\nMetrics: Tier A: emitted by gh-aw.\nIgnores variables: model.\nEstimated: tokens x the price variables (USD per 1M tokens, default 0).",
+      "description": "How does estimated spend evolve? [Tier A]\nEstimated: tokens x the price variables (USD per 1M tokens, default 0).",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -1216,7 +1216,7 @@
           "id": 17,
           "type": "timeseries",
           "title": "Credits per hour",
-          "description": "Question: How does credit consumption evolve? Lights up once gh-aw emits gh_aw.ai.credits.usage.\nMetrics: Tier B: not emitted by gh-aw yet.\nIgnores variables: model.",
+          "description": "How does credit consumption evolve? Lights up once gh-aw emits gh_aw.ai.credits.usage. [Tier B]",
           "datasource": {
             "type": "prometheus",
             "uid": "${ds}"
@@ -1273,7 +1273,7 @@
           "id": 18,
           "type": "stat",
           "title": "Credits per safe-output item",
-          "description": "Question: How many credits does one safe-output item cost? Lights up once gh-aw emits gh_aw.ai.credits.usage.\nMetrics: Tier B: not emitted by gh-aw yet.\nIgnores variables: model.",
+          "description": "How many credits does one safe-output item cost? Lights up once gh-aw emits gh_aw.ai.credits.usage. [Tier B]",
           "datasource": {
             "type": "prometheus",
             "uid": "${ds}"
