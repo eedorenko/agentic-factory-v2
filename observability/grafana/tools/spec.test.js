@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const spec = readFileSync(join(here, '..', '..', '..', 'specs', 'grafana-dashboards-spec.md'), 'utf8');
-const testSources = ['definitions.test.js', 'generate.test.js'].map((f) => readFileSync(join(here, f), 'utf8')).join('\n');
+const testSources = ['definitions.test.js', 'generate.test.js', 'cli.test.js'].map((f) => readFileSync(join(here, f), 'utf8')).join('\n');
 
 const section = (heading, next) => {
   const start = spec.indexOf(heading);

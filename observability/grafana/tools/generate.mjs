@@ -1,17 +1,7 @@
-// Builds importable Grafana dashboard JSON (schema 39) and Prometheus alert rules from the YAML
-// definitions in ../definitions (slis.yaml, dashboards.yaml); see definitions.mjs for the schema.
-//   node generate.mjs           write dashboards/*.json
-//   node generate.mjs --check   fail if committed JSON differs from generator output
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { VARIABLES, TEXTBOX_VARIABLES, VARIABLE_NAMES, ACTIONS_LINK } from '../definitions/common.mjs';
-import { DASHBOARDS, alertRulesYaml } from './definitions.mjs';
-
-const here = dirname(fileURLToPath(import.meta.url));
-export const DASHBOARD_DIR = join(here, '..', 'dashboards');
-export const ALERTS_FILE = join(here, '..', 'alerts', 'alerts.rules.yml');
-export const DEFINITIONS = DASHBOARDS;
+// The generation engine behind `gh aw observability dashboards generate` (see cli.mjs): turns validated
+// definitions (definitions.mjs) into importable Grafana dashboard JSON (schema 39) and Prometheus alert rules.
+// Pure functions only; reading and writing files is the CLI's job.
+import { VARIABLES, TEXTBOX_VARIABLES, VARIABLE_NAMES, ACTIONS_LINK, alertRulesYaml } from './definitions.mjs';
 
 const DS = { type: 'prometheus', uid: '${ds}' };
 const GRID_WIDTH = 24;
@@ -280,44 +270,10 @@ export function buildDashboard(def) {
 
 export const serialize = (dashboard) => JSON.stringify(dashboard, null, 2) + '\n';
 
-export function generateAll() {
-  return DEFINITIONS.map((def) => ({ file: `${def.uid}.json`, content: serialize(buildDashboard(def)) }));
-}
-
-export const generateAlerts = () => alertRulesYaml();
-
-function main() {
-  const check = process.argv.includes('--check');
-  let stale = 0;
-  if (!check) mkdirSync(DASHBOARD_DIR, { recursive: true });
-  const outputs = [
-    ...generateAll().map(({ file, content }) => ({ label: `dashboards/${file}`, path: join(DASHBOARD_DIR, file), content })),
-    { label: 'alerts/alerts.rules.yml', path: ALERTS_FILE, content: generateAlerts() },
+// Every generated file as { path, content }, with paths relative to the output directory.
+export function generateOutputs({ dashboards, slis }) {
+  return [
+    ...dashboards.map((def) => ({ path: `dashboards/${def.uid}.json`, content: serialize(buildDashboard(def)) })),
+    { path: 'alerts/alerts.rules.yml', content: alertRulesYaml(slis) },
   ];
-  for (const { label, path, content } of outputs) {
-    if (check) {
-      let existing = '';
-      try {
-        existing = readFileSync(path, 'utf8');
-      } catch {
-        // missing counts as stale
-      }
-      if (existing !== content) {
-        console.error(`STALE: ${label}`);
-        stale++;
-      }
-    } else {
-      writeFileSync(path, content);
-      console.log(`wrote ${label}`);
-    }
-  }
-  if (check) {
-    if (stale) {
-      console.error('Run `node observability/grafana/tools/generate.mjs` to regenerate.');
-      process.exit(1);
-    }
-    console.log('dashboards and alerts are up to date');
-  }
 }
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();

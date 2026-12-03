@@ -245,7 +245,7 @@ dashboards:
         question: "Can the numbers below be trusted?"
 ```
 
-**Dashboard fields**: `uid`, `title`, `description`, `tier`, `variables` and `panels` are REQUIRED. `tags`, `filters` (variables whose `label=~"$variable"` matcher is added to every series), `window` (default window for template calls) and `sections` (titled, optionally collapsed rows after the panels) are OPTIONAL.
+**Dashboard fields**: `uid`, `title`, `description`, `tier`, `variables` and `panels` are REQUIRED. `uid` MUST match `[A-Za-z0-9_-]{1,40}`, because it names the generated file and the Grafana URL. `tags`, `filters` (variables whose `label=~"$variable"` matcher is added to every series), `window` (default window for template calls) and `sections` (titled, optionally collapsed rows after the panels) are OPTIONAL.
 
 **Panel fields**: `viz` is REQUIRED and MUST be one of `stat`, `table`, `timeseries`, `heatmap`, `bargauge`, `piechart` (OBS-008). A panel MUST have `targets` or `slis`. Every generated panel MUST have a `title` and a `question` (OBS-008); both are derived when the panel is derived from SLIs (section 5.3). Other fields: `slis`, `at`, `w`, `h`, `link` (`actions` or a factor key), `targets` (`[{expr, legend}]`), `columns`, `unit`, `decimals`, `min`, `max`, `stack`, `thresholds`, `threshold_base`, `text_mode`, `mappings`, `transformations`, `overrides`, `instant`, `filters`, `note`, `tier` (`A` or `B`, default `A`).
 
@@ -600,7 +600,7 @@ SLO thresholds in this version are defaults chosen without a measured baseline.
 
 ## 10. Compliance Testing
 
-Tests for the generator requirements (OBS-001 to OBS-031, OBS-043 and OBS-044) are implemented in the prototype (`observability/grafana/tools/`, run with `npm test`) and are ported to Go as part of the command. Tests for the command requirements (OBS-032 to OBS-042) are planned and are implemented with the command. A traceability test fails if a requirement is missing from the checklist, or if a listed test no longer exists.
+Tests for the generator requirements (OBS-001 to OBS-031, OBS-043 and OBS-044) and for the command requirements (OBS-032 to OBS-042) are implemented in the prototype (`observability/grafana/tools/`, run with `npm test`) and are ported to Go as part of the command. A traceability test fails if a requirement is missing from the checklist, or if a listed test no longer exists.
 
 ### 10.1 Test Requirements
 
@@ -632,8 +632,23 @@ Tests for the generator requirements (OBS-001 to OBS-031, OBS-043 and OBS-044) a
 | T-OBS-023 | OBS-023 | Commit dashboard variables and Actions link | `commit: drilldown has workflow/job/model variables` |
 | T-OBS-024 | OBS-024, OBS-026 | One rule per SLI alert, thresholds from the table, no Tier B | `alerts: one rule per SLI alert` |
 | T-OBS-025 | OBS-025 | Minimum-job guard on ratio and quantile alerts | `require a minimum job count` |
+| T-OBS-028 | OBS-032 | Every invocation prints the experimental notice on standard error only | `prints the experimental notice` |
+| T-OBS-029 | OBS-032 | The group and every subcommand help begin with `Experimental:` | `help begin with "Experimental:"` |
+| T-OBS-030 | OBS-033 | `dashboards` provides exactly `generate`, `validate`, `import` and `observability` defines none directly | `dashboards provides exactly generate` |
+| T-OBS-031 | OBS-033 | Exit codes 0, 1 and 2, and `--definitions` on every subcommand | `exit codes are 0 on success` |
+| T-OBS-032 | OBS-034 | Generated output equals the committed golden files and `--check` agrees | `generate output equals the committed golden files` |
+| T-OBS-033 | OBS-035 | `generate` validates before writing and writes nothing on failure | `generate validates before writing` |
+| T-OBS-034 | OBS-035 | `generate` writes only its files, deletes nothing, and `--check` writes nothing | `generate writes only its own files` |
+| T-OBS-035 | OBS-036 | `--init-definitions` writes two files and never overwrites without `--force` | `--init-definitions writes only` |
+| T-OBS-036 | OBS-037 | `validate` is read-only and reports schema and cross-field errors | `validate is read-only` |
+| T-OBS-037 | OBS-038 | The token comes from the environment only and is never printed | `GRAFANA_TOKEN from the environment only` |
+| T-OBS-038 | OBS-039 | `import` is idempotent and writes only the folder and dashboards | `is idempotent` |
+| T-OBS-039 | OBS-040 | `import` validates before the first request; `--dry-run` makes none | `import validates and generates before the first request` |
+| T-OBS-040 | OBS-041 | `import` contacts only the `--url` host, refuses plain http, attempts every dashboard | `import contacts only the --url host` |
+| T-OBS-041 | OBS-041 | `import` applies a request timeout | `import applies a request timeout` |
+| T-OBS-042 | OBS-042 | `--verify` exits 1 on `ERROR` and not on `NO DATA` | `import --verify exits 1` |
 
-OBS-027 to OBS-030 are verified by review: the generator imports no network or `eval` facility, and the artefacts are inspected for credentials. OBS-030 is a SHOULD and is operator practice. OBS-032 to OBS-042 apply to the command and are verified by Go tests written with it: command tests run the command in-process against a temporary directory, and `import` tests run against a local HTTP test server that stands in for Grafana (no real Grafana is required).
+OBS-027 to OBS-030 are verified by review: the generator imports no network or `eval` facility, and the artefacts are inspected for credentials. OBS-030 is a SHOULD and is operator practice. OBS-032 to OBS-042 apply to the command: command tests run it in-process against a temporary directory, and `import` tests run against a local HTTP test server that stands in for Grafana (no real Grafana is required). The Go command is tested the same way.
 
 ### 10.2 Compliance Checklist
 
@@ -670,17 +685,17 @@ OBS-027 to OBS-030 are verified by review: the generator imports no network or `
 | OBS-029 Synthetic data labelled | Review | 1 | Required |
 | OBS-030 Tune thresholds | Operator practice | 2 | Recommended |
 | OBS-031 Telemetry banner first | T-OBS-016 | 1 | Required |
-| OBS-032 Experimental marking | Planned (Go command test) | 1 | Required |
-| OBS-033 Subcommands, flags and exit codes | Planned (Go command test) | 1 | Required |
-| OBS-034 Golden files and CI check | Planned (CI job) | 1 | Required |
-| OBS-035 Generate validates first, writes only its files | Planned (Go command test) | 1 | Required |
-| OBS-036 Init-definitions does not overwrite | Planned (Go command test) | 1 | Required |
-| OBS-037 Validate is read-only and offline | Planned (Go command test) | 1 | Required |
-| OBS-038 Token from environment only | Planned (Go import test) | 1 | Required |
-| OBS-039 Import is idempotent and scoped | Planned (Go import test) | 1 | Required |
-| OBS-040 Import validates before any request | Planned (Go import test) | 1 | Required |
-| OBS-041 Import host, timeout, TLS and per-dashboard results | Planned (Go import test) | 1 | Required |
-| OBS-042 Verify semantics | Planned (Go import test) | 2 | Recommended |
+| OBS-032 Experimental marking | T-OBS-028, T-OBS-029 | 1 | Required |
+| OBS-033 Subcommands, flags and exit codes | T-OBS-030, T-OBS-031 | 1 | Required |
+| OBS-034 Golden files and CI check | T-OBS-032 | 1 | Required |
+| OBS-035 Generate validates first, writes only its files | T-OBS-033, T-OBS-034 | 1 | Required |
+| OBS-036 Init-definitions does not overwrite | T-OBS-035 | 1 | Required |
+| OBS-037 Validate is read-only and offline | T-OBS-036 | 1 | Required |
+| OBS-038 Token from environment only | T-OBS-037 | 1 | Required |
+| OBS-039 Import is idempotent and scoped | T-OBS-038 | 1 | Required |
+| OBS-040 Import validates before any request | T-OBS-039 | 1 | Required |
+| OBS-041 Import host, timeout, TLS and per-dashboard results | T-OBS-040, T-OBS-041 | 1 | Required |
+| OBS-042 Verify semantics | T-OBS-042 | 2 | Recommended |
 | OBS-043 Tier B ratios have no zero-fill | T-OBS-026 | 1 | Required |
 | OBS-044 JSON Schemas for definition files | T-OBS-027 | 1 | Required |
 
@@ -795,6 +810,7 @@ Gaps found while designing the dashboards, checked against `specs/otel-observabi
 - Section 1.1 frames observability as two dimensions: measuring and monitoring (metrics), and troubleshooting (logs and traces). This specification covers monitoring only; glance, scan and commit are all monitoring tiers, and logs and traces are out of scope (section 1.2). This is why happiness factors, SLIs and SLOs are defined. Cites the Azure IoT Edge observability guidance.
 - Renamed the command group to `gh aw observability dashboards` (`generate`, `validate`, `import`), scoped by topic so that `gh aw observability logs`, `traces` and similar can be added later without breaking changes (section 8).
 - Added section 4.3 and requirement OBS-044: JSON Schemas (`slis.schema.json`, `dashboards.schema.json`) for the two definition files, used by `validate`. The prototype ships them in `observability/grafana/schemas/` and its loader validates the definition files against them; the Go `validate` command does the same (OBS-037).
+- The prototype implements the command (`observability/grafana/tools/cli.mjs`, run as `node cli.mjs dashboards <command>`), and tests T-OBS-028 to T-OBS-042 cover OBS-032 to OBS-042. The dashboard `uid` is constrained to `[A-Za-z0-9_-]{1,40}` because it names the generated file and the Grafana URL.
 
 ### Version 0.2.0 (Working Draft) — 2026-12-03
 

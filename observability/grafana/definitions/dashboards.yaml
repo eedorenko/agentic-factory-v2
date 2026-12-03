@@ -1,5 +1,5 @@
 # Dashboard structure for the gh-aw SLO dashboards: glance -> scan -> commit.
-# Read by tools/generate.mjs (later: `gh aw observability dashboards generate`), which writes
+# Read by `gh aw observability dashboards generate` (prototype: tools/cli.mjs), which writes
 # dashboards/*.json. SLIs, SLOs and thresholds come from slis.yaml and are never repeated here.
 # Structure: ../schemas/dashboards.schema.json. Processing rules: specs/grafana-dashboards-spec.md. Template functions used by
 # `expr`: see README.md in this directory.
@@ -7,7 +7,7 @@
 # Dashboard fields
 #   uid, title, description, tags
 #   tier        glance | scan | commit
-#   variables   dashboard variables (see TEXTBOX_VARIABLES / VARIABLES in definitions/common.mjs)
+#   variables   dashboard variables: filter variables (workflow, job, engine, model, result) and textbox variables (slo_window, gh_repo, price_*); the list is in tools/definitions.mjs
 #   filters     variables whose `label=~"$variable"` matcher is added to every series
 #   window      default window of {{template}} calls that name none ($slo_window, $__range)
 #   panels      the dashboard's panels; `sections` adds titled (optionally collapsed) rows after them

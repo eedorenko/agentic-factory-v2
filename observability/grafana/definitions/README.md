@@ -6,9 +6,10 @@ Declarative input for the dashboard generator. Nothing here is code.
 | --- | --- |
 | `slis.yaml` | Happiness factors, the SLI table (PromQL, SLO, amber margin, unit) and alert rules |
 | `dashboards.yaml` | Dashboard structure: which panels, in which order, linking where |
-| `common.mjs` | The metric and label name map (collector-mapping fixes are one line here) and shared PromQL building blocks |
 
-The generator (`tools/generate.mjs`, later `gh aw observability dashboards generate`) reads the two YAML files and writes
+The metric and label name map (a collector-mapping fix is one line there) is `METRICS` and `LABELS` in `../tools/templates.mjs`.
+
+`gh aw observability dashboards generate` (prototype: `node tools/cli.mjs dashboards generate`) reads the two YAML files and writes
 `dashboards/*.json` and `alerts/alerts.rules.yml`. Structure: `../schemas/slis.schema.json` and `../schemas/dashboards.schema.json` (JSON Schema Draft-07; point an editor's YAML language server at them for completion. The prototype loader validates the definition files against them; the Go `validate` command will too). Field-by-field description: the header of each YAML file and
 section 4 of `specs/grafana-dashboards-spec.md`.
 
@@ -26,7 +27,7 @@ table the dashboard's `$workflow` filter is added and the result is grouped by w
 template serves both.
 
 Label names: `workflow`, `job`, `engine`, `model`, `result`, `tool_status`, `output_type`, `error_type`,
-`token_type`, `le`. Metric keys are the keys of `METRICS` in `common.mjs`.
+`token_type`, `le`. Metric keys are the keys of `METRICS` in `tools/templates.mjs`.
 
 Options shared by the series functions: `window=W` (a range such as `6h`, `$slo_window`, `$__range`),
 `by=a,b` (group by these labels; `by=none` forces one value), `fn=rate` (use `rate()` over
@@ -66,6 +67,6 @@ the offending SLI or panel.
 
 - A new SLI: add an entry to `slis.yaml`, then list it on its factor's scan dashboard in `dashboards.yaml`
   (a `table` or `timeseries` panel with `slis: [ID]`). Thresholds, SLO lines and alerts follow from the entry.
-- A new panel: add it to `dashboards.yaml` with `targets`. Run `node observability/grafana/tools/generate.mjs`.
+- A new panel: add it to `dashboards.yaml` with `targets`. Run `node observability/grafana/tools/cli.mjs dashboards generate`.
 - A new template function: add it to `tools/templates.mjs`, document it in the table above, and add a unit test
   in `tools/definitions.test.js` (a test fails when a function is undocumented).

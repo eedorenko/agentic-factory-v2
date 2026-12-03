@@ -13,7 +13,101 @@
 //            every series; [] at fleet level
 //   by       label list to group by ('' = one fleet-wide value)
 //   window   window for functions that do not name one (default: the $slo_window variable)
-import { METRICS, LABELS, RATE, nonCacheInput, costExpr } from '../definitions/common.mjs';
+
+// Prometheus names as produced by the OTLP -> Prometheus mapping (dots become `_`, unit suffixes
+// are appended, counters get `_total`). Tier A = emitted by gh-aw today, Tier B = defined in the
+// gh-aw OTEL spec but not emitted yet. This is the one name map: a collector-mapping fix is a
+// one-line change here.
+export const METRICS = {
+  jobDuration: { base: 'gh_aw_job_duration_seconds', kind: 'histogram', tier: 'A' },
+  jobErrors: { base: 'gh_aw_job_errors_total', kind: 'counter', tier: 'A' },
+  agentTurns: { base: 'gh_aw_agent_turns', kind: 'histogram', tier: 'A' },
+  agentDuration: { base: 'gen_ai_invoke_agent_duration_seconds', kind: 'histogram', tier: 'A' },
+  toolCalls: { base: 'gh_aw_tool_calls_total', kind: 'counter', tier: 'A' },
+  outputItems: { base: 'gh_aw_workflow_output_items_total', kind: 'counter', tier: 'A' },
+  tokensInput: { base: 'gen_ai_client_token_usage_total', kind: 'counter', tier: 'A', filter: 'gen_ai_token_type="input"' },
+  tokensOutput: { base: 'gen_ai_client_token_usage_total', kind: 'counter', tier: 'A', filter: 'gen_ai_token_type="output"' },
+  tokensCacheRead: { base: 'gen_ai_client_token_usage_total', kind: 'counter', tier: 'A', filter: 'gen_ai_token_type="input_cache_read"' },
+  tokensCacheWrite: { base: 'gen_ai_client_token_usage_total', kind: 'counter', tier: 'A', filter: 'gen_ai_token_type="input_cache_write"' },
+  creditsLimitExceeded: { base: 'gh_aw_ai_credits_limit_exceeded_total', kind: 'counter', tier: 'A' },
+  creditsRateLimit: { base: 'gh_aw_ai_credits_rate_limit_errors_total', kind: 'counter', tier: 'A' },
+  otlpFailures: { base: 'gh_aw_otlp_export_failures_total', kind: 'counter', tier: 'A' },
+  creditsUsage: { base: 'gh_aw_ai_credits_usage_total', kind: 'counter', tier: 'B' },
+};
+
+// Names that exist only as aliases or compat series; summing them double-counts.
+export const ALIAS_NAMES = [
+  'gh_aw_run_duration_seconds',
+  'gh_aw_safe_outputs_total',
+  'gen_ai_client_inference_usage_input_tokens_total',
+  'gen_ai_client_inference_usage_output_tokens_total',
+  'gen_ai_client_inference_usage_cache_read_input_tokens_total',
+  'gen_ai_client_inference_usage_cache_write_input_tokens_total',
+  'gh_aw_tokens_input_total',
+  'gh_aw_tokens_output_total',
+  'gh_aw_tokens_cache_read_total',
+  'gh_aw_tokens_cache_write_total',
+];
+
+export const LABELS = {
+  workflow: 'gh_aw_workflow_name',
+  job: 'gh_aw_job_name',
+  engine: 'gh_aw_engine_id',
+  model: 'gen_ai_request_model',
+  result: 'cicd_pipeline_task_run_result',
+  toolStatus: 'gh_aw_tool_status',
+  outputType: 'gh_aw_safe_output_type',
+  errorType: 'error_type',
+  tokenType: 'gen_ai_token_type',
+  le: 'le',
+};
+
+// Series names a query may legitimately reference (histograms expand to _bucket/_count/_sum).
+export function allMetricNames() {
+  const names = new Map();
+  for (const [key, def] of Object.entries(METRICS)) {
+    const series = def.kind === 'histogram' ? ['_bucket', '_count', '_sum'].map((s) => def.base + s) : [def.base];
+    for (const s of series) names.set(s, { key, tier: def.tier });
+  }
+  return names;
+}
+
+export const RATE = '$__rate_interval';
+
+// Merge a metric's built-in filter (e.g. token type) into a selector string.
+function mergeFilter(key, selector) {
+  const filt = METRICS[key].filter;
+  if (!filt) return selector;
+  if (!selector) return `{${filt}}`;
+  return selector.replace(/\}$/, `, ${filt}}`);
+}
+
+// Counter delta over a window: `increase` for totals, `rate` for trends (callers scale rate to per-hour).
+const inc = (key, selector, range, fn = 'increase') => `${fn}(${METRICS[key].base}${mergeFilter(key, selector)}[${range}])`;
+const by = (labels) => (labels ? ` by (${labels})` : '');
+const sum = (expr, labels = '') => `sum${by(labels)} (${expr})`;
+
+// Cost is linear in (input, cache_read - input, cache_write, output); `input` already includes
+// cache reads. Terms are tagged with a `kind` label so `or` keeps all of them and a missing cache
+// series just drops its own term.
+function costExpr(selector, range, labels = '', fn = 'increase') {
+  const term = (key, kind, price) =>
+    `label_replace(${inc(key, selector, range, fn)} * (${price}), "kind", "${kind}", "", "")`;
+  const terms = [
+    term('tokensInput', 'input', '$price_in'),
+    term('tokensCacheRead', 'cache_read', '$price_cache_read - $price_in'),
+    term('tokensCacheWrite', 'cache_write', '$price_cache_write'),
+    term('tokensOutput', 'output', '$price_out'),
+  ];
+  const hourly = fn === 'rate' ? ' * 3600' : '';
+  return `sum${by(labels)} (${terms.join(' or ')}) / 1e6${hourly}`;
+}
+
+// Tokens excluding cache reads, for stacked token charts. The cache-read term defaults to 0 when absent.
+function nonCacheInput(selector, range, fn = 'increase') {
+  const s = (key) => sum(inc(key, selector, range, fn));
+  return `clamp_min(${s('tokensInput')} - (${s('tokensCacheRead')} or vector(0)), 0)`;
+}
 
 export class TemplateError extends Error {}
 
@@ -107,7 +201,7 @@ const SERIES_OPTIONS = ['window', 'default_window', 'by', 'fn'];
 // A summed counter delta/rate for one metric: sum by (...) (increase(metric{...}[window])).
 function series(ctx, key, suffix, matchers, opts) {
   const def = METRICS[key];
-  if (!def) throw new TemplateError(`unknown metric key "${key}" (see METRICS in definitions/common.mjs)`);
+  if (!def) throw new TemplateError(`unknown metric key "${key}" (see METRICS in tools/templates.mjs)`);
   const fn = opts.fn ?? 'increase';
   if (!['increase', 'rate'].includes(fn)) throw new TemplateError(`fn must be increase or rate, got "${fn}"`);
   const name = def.base + suffix;

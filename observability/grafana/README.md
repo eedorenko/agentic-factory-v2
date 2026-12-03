@@ -29,22 +29,38 @@ definitions/slis.yaml            the SLI table (factor, PromQL template, SLO, am
                                  truth for stats, thresholds, SLO lines and alerts. Edit thresholds here.
 definitions/dashboards.yaml      dashboard structure: panels, order, links (declarative)
 definitions/README.md            the {{template}} vocabulary used by `expr` fields
-definitions/common.mjs           metric name map, labels, variables
 schemas/*.schema.json            JSON Schemas (Draft-07) for slis.yaml and dashboards.yaml, validated by the prototype loader; for editors and the Go `validate`
 dashboards/*.json                generated, importable into Grafana (do not edit by hand)
 alerts/alerts.rules.yml          generated Prometheus alert rules, one per breached SLO
-tools/generate.mjs               YAML definitions -> dashboards and alerts (`--check` fails when stale)
-tools/definitions.mjs            loads and validates the YAML, derives SLI-driven panels
-tools/templates.mjs              expands {{template}} calls into PromQL
-tools/yaml-lite.mjs              dependency-free parser for the YAML subset the definitions use
-tools/smoke-test.mjs             human-run: import into Grafana and run every query
+tools/cli.mjs                    reference `gh aw observability dashboards generate | validate | import`
+tools/generate.mjs               the engine: definitions -> dashboard JSON (pure functions)
+tools/definitions.mjs            loads and validates the YAML, derives SLI-driven panels, dashboard variables
+tools/templates.mjs              expands {{template}} calls into PromQL; the metric and label name map
+tools/grafana.mjs                Grafana HTTP client used by `import` and the smoke test
+tools/yaml-lite.mjs, schema-lite.mjs   dependency-free YAML subset parser and JSON Schema (Draft-07 subset) checker
+tools/smoke-test.mjs             human-run: import into Grafana and run every query (wraps grafana.mjs)
 tools/seed-metrics.mjs           SYNTHETIC data server for trying the dashboards without real telemetry
 METRICS-PROPOSAL.md              upstream metric gaps (G1-G4)
 ```
 
-Edit a definition, then run `node observability/grafana/tools/generate.mjs`. `npm test` fails
-if the committed JSON or alert rules are stale. The generator reads plain YAML, so a future
-`gh aw observability dashboards generate` can use the same definition files.
+Edit a definition, then run `node observability/grafana/tools/cli.mjs dashboards generate`. `npm test` fails
+if the committed JSON or alert rules are stale (`dashboards generate --check` does the same in CI). The prototype
+CLI mirrors the experimental `gh aw observability dashboards` command of the spec (section 8); the Go
+implementation is a separate step.
+
+## Command line
+
+```
+node observability/grafana/tools/cli.mjs dashboards generate [--definitions <dir>] [--output <dir>] [--check]
+node observability/grafana/tools/cli.mjs dashboards generate --init-definitions <dir> [--force]
+node observability/grafana/tools/cli.mjs dashboards validate [--definitions <dir>] [--json]
+GRAFANA_TOKEN=... node observability/grafana/tools/cli.mjs dashboards import --url <url> --datasource-uid <uid> \
+  [--folder <title>] [--definitions <dir>] [--from <dir>] [--dry-run] [--verify] [--allow-insecure-http]
+```
+
+Exit codes: 0 success, 1 validation, generation or import failure, 2 usage error. Every run prints an
+`Experimental:` notice on stderr. `--output` defaults to `./observability/grafana`. The Grafana token is read from
+`GRAFANA_TOKEN` only; `--url` and `--datasource-uid` default to `GRAFANA_URL` and `PROM_DS_UID`.
 
 ## Prerequisites
 
@@ -96,15 +112,15 @@ The dashboards use only these canonical series:
 Your collector may also expose alias or compat series (`gh_aw_run_duration_seconds_*`,
 `gh_aw_safe_outputs_total`, `gen_ai_client_inference_usage_*_total`, `gh_aw_tokens_*_total`). The
 dashboards never use them, because summing them double-counts. If your mapping differs, change
-the one name map in `definitions/common.mjs` and regenerate.
+the one name map (`METRICS` in `tools/templates.mjs`) and regenerate.
 
 Token contract (same as gh-aw `model_costs.cjs`): `input` **includes** cache reads, while cache writes are a separate series. Panels subtract cache reads from input for the non-cache view, add cache writes to the total, and bill cache reads and writes at their own price variables.
 
 ## Import
 
 1. Create a Prometheus data source in Grafana.
-2. Import each file in `dashboards/` (Dashboards > New > Import), or use the API
-   (`tools/smoke-test.mjs` does this for you). Pick the Prometheus data source for `$ds`.
+2. Import each file in `dashboards/` (Dashboards > New > Import), or run
+   `dashboards import` (see Command line), which also sets the Prometheus data source for `$ds`. Pick the Prometheus data source for `$ds` when importing by hand.
 3. Set the dashboard variables:
    - `$gh_repo` (`owner/name`) powers the "open in GitHub Actions" links. Metrics carry no run
      ids, so links open the workflow's run list, not a single run.
@@ -130,14 +146,17 @@ The dashboards link to each other by uid and share the `gh-aw` tag, so import al
 ## Validating against a live Grafana and Prometheus
 
 ```
-GRAFANA_URL=https://<host> GRAFANA_TOKEN=<service-account-token> PROM_DS_UID=<datasource-uid> \
-  node observability/grafana/tools/smoke-test.mjs
+GRAFANA_TOKEN=<service-account-token> \
+  node observability/grafana/tools/cli.mjs dashboards import --url https://<host> --datasource-uid <datasource-uid> \
+  --folder "gh-aw (test)" --verify
 ```
 
-It imports the dashboards into a "gh-aw (test)" folder, runs every panel and variable query
-through `/api/ds/query`, and prints `OK`, `NO DATA` or `ERROR` per query (Tier B `NO DATA` is
-expected), then checks which expected metric names exist in Prometheus. It exits non-zero on any
-`ERROR`. Use `--no-import` to only run queries, `--folder "name"` to pick the folder.
+`import` creates the folder if needed, imports every dashboard (overwriting by uid, so reruns are safe), then
+`--verify` runs every panel and variable query through `/api/ds/query` and prints `OK`, `NO DATA` or `ERROR` per
+query (Tier B `NO DATA` is expected) and checks which expected metric names exist in Prometheus. It exits 1 on any
+`ERROR`. `--dry-run` lists what would be imported without any network request. The older
+`GRAFANA_URL=... GRAFANA_TOKEN=... PROM_DS_UID=... node observability/grafana/tools/smoke-test.mjs [--no-import] [--folder "name"]`
+runs the same code and defaults to the "gh-aw (test)" folder.
 
 To exercise the panels without real telemetry, run `tools/seed-metrics.mjs` and add a Prometheus
 scrape job for `<host>:9101`. The data is synthetic.

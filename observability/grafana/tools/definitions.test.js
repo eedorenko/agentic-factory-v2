@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseYaml, YamlError } from './yaml-lite.mjs';
 import { expand, TemplateError, TEMPLATE_FUNCTIONS } from './templates.mjs';
-import { parseSlis, parseDashboards, alertRulesYaml, DefinitionError, SLIS, FACTORS, DEFINITIONS_DIR } from './definitions.mjs';
+import { parseSlis, parseDashboards, alertRulesYaml, DefinitionError, SLIS, FACTORS, DEFINITIONS_DIR, loadDefinitions } from './definitions.mjs';
 import { join } from 'node:path';
 import { validateSchema } from './schema-lite.mjs';
 
@@ -308,4 +308,20 @@ test('every field the loader accepts is declared in the schemas (and vice versa)
 test('the loader rejects a definition that violates its schema even when the hand-written checks pass', () => {
   const doc = readFileSync(join(DEFINITIONS_DIR, 'slis.yaml'), 'utf8').replace('    suffix: "×"', '    suffix: 5');
   assert.throws(() => parseSlis(doc), /schema slis\.schema\.json/);
+});
+
+test('the schema rejects a dashboard uid that cannot name a file or a URL segment', () => {
+  const doc = readFileSync(join(DEFINITIONS_DIR, 'dashboards.yaml'), 'utf8').replace('uid: gh-aw-slo-overview', 'uid: ../evil');
+  assert.throws(() => parseDashboards(doc), /schema dashboards\.schema\.json/);
+});
+
+test('loadDefinitions reads a directory and DefinitionError carries file, path and message', () => {
+  const { slis, dashboards } = loadDefinitions();
+  assert.equal(slis.length, SLIS.length);
+  assert.equal(dashboards.length, 7);
+  const err = (() => { try { parseSlis(readFileSync(join(DEFINITIONS_DIR, 'slis.yaml'), 'utf8').replace('dir: max', 'dir: up')); } catch (e) { return e; } })();
+  assert.ok(err instanceof DefinitionError);
+  assert.equal(err.issues[0].file, 'slis.yaml');
+  assert.match(err.issues[0].path, /slis\[\d+\]/);
+  assert.match(err.issues[0].message, /dir must be/);
 });

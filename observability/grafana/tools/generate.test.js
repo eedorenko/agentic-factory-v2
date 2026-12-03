@@ -2,9 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { generateAll, generateAlerts, buildDashboard, DEFINITIONS, DASHBOARD_DIR, ALERTS_FILE } from './generate.mjs';
-import { SLIS, SLI_BY_ID, FACTORS, thresholdSteps, fleetExpr } from './definitions.mjs';
-import { allMetricNames, ALIAS_NAMES, LABELS, VARIABLE_NAMES, TEXTBOX_VARIABLES, METRICS } from '../definitions/common.mjs';
+import { generateOutputs, buildDashboard } from './generate.mjs';
+import {
+  loadDefinitions, SLIS, SLI_BY_ID, FACTORS, thresholdSteps, fleetExpr, alertRulesYaml, DEFINITIONS_DIR, VARIABLE_NAMES, TEXTBOX_VARIABLES,
+} from './definitions.mjs';
+import { METRICS, LABELS, ALIAS_NAMES, allMetricNames } from './templates.mjs';
+
+const GRAFANA_DIR = join(DEFINITIONS_DIR, '..');
+const DASHBOARD_DIR = join(GRAFANA_DIR, 'dashboards');
+const ALERTS_FILE = join(GRAFANA_DIR, 'alerts', 'alerts.rules.yml');
+const DEFINITIONS = loadDefinitions().dashboards;
+const generateAll = () => generateOutputs(loadDefinitions()).filter((o) => o.path.startsWith('dashboards/')).map((o) => ({ file: o.path.slice('dashboards/'.length), content: o.content }));
+const generateAlerts = () => alertRulesYaml();
 
 const dashboards = DEFINITIONS.map((def) => ({ def, json: buildDashboard(def) }));
 
@@ -27,7 +36,7 @@ test('committed dashboard JSON is fresh', () => {
   const expected = generateAll();
   assert.deepEqual(files, expected.map((e) => e.file).sort());
   for (const { file, content } of expected) {
-    assert.equal(readFileSync(join(DASHBOARD_DIR, file), 'utf8'), content, `${file} is stale; run tools/generate.mjs`);
+    assert.equal(readFileSync(join(DASHBOARD_DIR, file), 'utf8'), content, `${file} is stale; run gh aw observability dashboards generate`);
   }
 });
 
@@ -36,7 +45,7 @@ test('generator output is deterministic', () => {
 });
 
 test('committed alert rules are fresh', () => {
-  assert.equal(readFileSync(ALERTS_FILE, 'utf8'), generateAlerts(), 'alerts.rules.yml is stale; run tools/generate.mjs');
+  assert.equal(readFileSync(ALERTS_FILE, 'utf8'), generateAlerts(), 'alerts.rules.yml is stale; run gh aw observability dashboards generate');
 });
 
 test('seven dashboards (1 glance, 5 scan, 1 commit) with unique uid and title', () => {

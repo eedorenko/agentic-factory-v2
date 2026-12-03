@@ -1,21 +1,62 @@
 // Loads definitions/slis.yaml and definitions/dashboards.yaml, validates them, and turns them into
-// the internal panel model that generate.mjs renders as Grafana JSON and Prometheus alert rules.
+// the internal panel model that generate.mjs renders as Grafana JSON; cli.mjs writes the result.
 // This is the only module that knows the YAML schema (specs/grafana-dashboards-spec.md, section 4).
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseYaml } from './yaml-lite.mjs';
 import { validateSchema } from './schema-lite.mjs';
-import { expand } from './templates.mjs';
-import { LABELS, VARIABLE_NAMES, TEXTBOX_VARIABLES, ACTIONS_LINK } from '../definitions/common.mjs';
+import { expand, METRICS, LABELS } from './templates.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const DEFINITIONS_DIR = join(here, '..', 'definitions');
 export const SCHEMAS_DIR = join(here, '..', 'schemas');
 
-export class DefinitionError extends Error {}
+// `issues` is a list of { file, path, message } so callers (the `validate` command) can report every problem.
+export class DefinitionError extends Error {
+  constructor(message, issues = []) {
+    super(message);
+    this.name = 'DefinitionError';
+    this.issues = issues;
+  }
+}
 
-const fail = (where, message) => { throw new DefinitionError(`${where}: ${message}`); };
+// ---------------------------------------------------------------- dashboard variables
+
+export const VARIABLE_NAMES = ['workflow', 'job', 'engine', 'model', 'result'];
+
+const jobCount = `${METRICS.jobDuration.base}_count`;
+
+// Query variables. `definition` is a PromQL label_values() query, evaluated by Grafana.
+export const VARIABLES = {
+  workflow: { label: 'Workflow', definition: `label_values(${jobCount}, ${LABELS.workflow})` },
+  job: { label: 'Job', definition: `label_values(${jobCount}{${LABELS.workflow}=~"$workflow"}, ${LABELS.job})` },
+  engine: { label: 'Engine', definition: `label_values(${jobCount}, ${LABELS.engine})` },
+  model: { label: 'Model', definition: `label_values(${METRICS.agentDuration.base}_count, ${LABELS.model})` },
+  result: { label: 'Job result', definition: `label_values(${jobCount}, ${LABELS.result})` },
+};
+
+export const TEXTBOX_VARIABLES = {
+  slo_window: { label: 'SLO window (e.g. 7d)', default: '7d' },
+  gh_repo: { label: 'GitHub repo (owner/name)', default: 'github/gh-aw' },
+  price_in: { label: 'Price: input (USD / 1M tokens)', default: '0' },
+  price_out: { label: 'Price: output (USD / 1M tokens)', default: '0' },
+  price_cache_read: { label: 'Price: cache read (USD / 1M tokens)', default: '0' },
+  price_cache_write: { label: 'Price: cache write (USD / 1M tokens)', default: '0' },
+};
+
+export const ACTIONS_LINK = {
+  title: 'Open this workflow in GitHub Actions',
+  url: 'https://github.com/${gh_repo}/actions?query=workflow:"${__field.labels.gh_aw_workflow_name}"',
+  targetBlank: true,
+};
+
+// `where` is "<file>" or "<file> <path inside the file>".
+const fail = (where, message) => {
+  const space = where.indexOf(' ');
+  const file = space < 0 ? where : where.slice(0, space);
+  throw new DefinitionError(`${where}: ${message}`, [{ file, path: space < 0 ? '' : where.slice(space + 1), message }]);
+};
 
 function checkKeys(obj, allowed, where) {
   if (obj === null || typeof obj !== 'object' || Array.isArray(obj)) fail(where, 'expected a mapping');
@@ -23,10 +64,17 @@ function checkKeys(obj, allowed, where) {
 }
 
 // Structural validation against schemas/<name>.schema.json (spec section 4). Cross-field and cross-file rules follow in code.
-function checkSchema(name, doc, file) {
+function schemaIssues(name, doc, file) {
   const schema = JSON.parse(readFileSync(join(SCHEMAS_DIR, `${name}.schema.json`), 'utf8'));
-  const [first] = validateSchema(schema, doc);
-  if (first) fail(file, `schema ${name}.schema.json: ${first}`);
+  return validateSchema(schema, doc).map((e) => {
+    const at = e.indexOf(': ');
+    return { file, path: e.slice(0, at), message: `schema ${name}.schema.json: ${e.slice(at + 2)}` };
+  });
+}
+
+function checkSchema(name, doc, file) {
+  const issues = schemaIssues(name, doc, file);
+  if (issues.length) throw new DefinitionError(`${file}: ${issues[0].path}: ${issues[0].message}`, issues);
 }
 
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -38,8 +86,16 @@ const SLI_KEYS = ['id', 'factor', 'title', 'definition', 'unit', 'suffix', 'deci
 const ALERT_KEYS = ['name', 'window', 'for', 'severity', 'summary', 'description', 'min_jobs', 'min_jobs_where'];
 const SEVERITIES = ['info', 'warning', 'critical'];
 
+function parseSource(source, file) {
+  try {
+    return parseYaml(source);
+  } catch (e) {
+    return fail(file, e.message);
+  }
+}
+
 export function parseSlis(source, file = 'slis.yaml') {
-  const doc = parseYaml(source);
+  const doc = parseSource(source, file);
   checkKeys(doc, ['factors', 'slis'], file);
   if (!doc.factors || !Array.isArray(doc.slis)) fail(file, 'needs `factors` and `slis`');
   const factors = {};
@@ -112,12 +168,30 @@ export function parseSlis(source, file = 'slis.yaml') {
   return { factors, slis };
 }
 
-const load = (name) => readFileSync(join(DEFINITIONS_DIR, name), 'utf8');
-const sliDoc = parseSlis(load('slis.yaml'));
+const readDefinition = (dir, name) => {
+  try {
+    return readFileSync(join(dir, name), 'utf8');
+  } catch (e) {
+    return fail(name, `cannot read ${join(dir, name)}: ${e.code ?? e.message}`);
+  }
+};
 
-export const FACTORS = sliDoc.factors;
-export const SLIS = sliDoc.slis;
-export const SLI_BY_ID = new Map(SLIS.map((s) => [s.id, s]));
+const modelOf = ({ factors, slis }) => ({ factors, slis, byId: new Map(slis.map((s) => [s.id, s])) });
+
+// Loads and validates slis.yaml and dashboards.yaml from `dir`. Throws a DefinitionError whose
+// `issues` lists every schema problem found (the first non-schema problem otherwise).
+export function loadDefinitions(dir = DEFINITIONS_DIR) {
+  const slis = parseSlis(readDefinition(dir, 'slis.yaml'));
+  const model = modelOf(slis);
+  const dashboards = parseDashboards(readDefinition(dir, 'dashboards.yaml'), 'dashboards.yaml', model);
+  return { ...model, dashboards };
+}
+
+const DEFAULT_MODEL = modelOf(parseSlis(readDefinition(DEFINITIONS_DIR, 'slis.yaml')));
+
+export const FACTORS = DEFAULT_MODEL.factors;
+export const SLIS = DEFAULT_MODEL.slis;
+export const SLI_BY_ID = DEFAULT_MODEL.byId;
 
 // Fleet scope: no dashboard filter, one fleet-wide value. Workflow scope: the dashboard's $workflow filter.
 export const fleetExpr = (sli, extra = {}) => sli.expr({ filters: [], by: '', ...extra });
@@ -184,7 +258,7 @@ export function alertRulesYaml(slis = SLIS) {
     ].join('\n');
   });
   return [
-    '# GENERATED by tools/generate.mjs from definitions/slis.yaml; do not edit by hand.',
+    '# GENERATED by `gh aw observability dashboards generate` from slis.yaml; do not edit by hand.',
     '# One rule per breached SLO. Thresholds come from the SLI table. Tier A metrics only.',
     'groups:',
     '  - name: gh-aw-slo',
@@ -209,11 +283,11 @@ const FILTER_VARIABLES = ['workflow', 'job', 'engine', 'model', 'result'];
 const DRILLDOWN_UID = 'gh-aw-workflow-drilldown';
 
 const nav = (uid) => `/d/${uid}?\${__url_time_range}&\${__all_variables}`;
-const scanLink = (factor) => ({ title: `Open ${FACTORS[factor].label} scan`, url: nav(FACTORS[factor].dashboard), targetBlank: false });
+const scanLink = (factors, factor) => ({ title: `Open ${factors[factor].label} scan`, url: nav(factors[factor].dashboard), targetBlank: false });
 
-function resolveLink(link, where) {
+function resolveLink(factors, link, where) {
   if (link === 'actions') return ACTIONS_LINK;
-  if (FACTORS[link]) return scanLink(link);
+  if (factors[link]) return scanLink(factors, link);
   return fail(where, `unknown link "${link}" (use "actions" or a factor key)`);
 }
 
@@ -225,12 +299,17 @@ const sliSteps = (sli) => {
 const JOBS_IN_WINDOW = (ctx) => expand('{{jobs result!=cancelled by=workflow}}', ctx);
 
 // One row per workflow for the SLIs of a factor, cells coloured by SLO, worst first.
-function derivedTable(p, slis, ctx, where) {
+function derivedTable(p, slis, ctx, where, factors) {
   const factor = slis[0].factor;
   if (slis.some((s) => s.factor !== factor)) fail(where, 'a table panel needs SLIs of one factor');
   const extra = (p.columns ?? []).map((c, i) => {
-    checkKeys(c, ['name', 'expr', 'unit'], `${where} columns[${i}]`);
-    return { name: c.name, expr: expand(c.expr, ctx), unit: c.unit ?? 'short' };
+    const at = `${where} columns[${i}]`;
+    checkKeys(c, ['name', 'expr', 'unit'], at);
+    try {
+      return { name: c.name, expr: expand(c.expr, ctx), unit: c.unit ?? 'short' };
+    } catch (e) {
+      return fail(at, e.message);
+    }
   });
   const targets = [...slis.map((s) => ({ expr: workflowExpr(s) })), { expr: JOBS_IN_WINDOW(ctx) }, ...extra.map((c) => ({ expr: c.expr }))];
   const columns = [
@@ -257,12 +336,12 @@ function derivedTable(p, slis, ctx, where) {
   });
   const first = slis[0];
   return {
-    title: p.title ?? `${FACTORS[factor].label} SLIs per workflow (worst first, click a workflow to drill down)`,
+    title: p.title ?? `${factors[factor].label} SLIs per workflow (worst first, click a workflow to drill down)`,
     viz: 'table',
     unit: 'short',
     w: 24,
     h: 9,
-    question: `Which workflows are violating the ${FACTORS[factor].label} SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. "Jobs in window" is the number of runs in the selected SLO window: low counts mean less statistical confidence. Click a workflow name to drill down.`,
+    question: `Which workflows are violating the ${factors[factor].label} SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. "Jobs in window" is the number of runs in the selected SLO window: low counts mean less statistical confidence. Click a workflow name to drill down.`,
     instant: true,
     transformations: [
       { id: 'merge', options: {} },
@@ -302,26 +381,26 @@ function derivedSeries(slis) {
 }
 
 // One SLI as a coloured stat: fleet value, SLO thresholds, click-through to the factor's scan dashboard.
-function derivedStat(p, s) {
+function derivedStat(p, s, factors) {
   const named = p.text_mode === 'value_and_name';
   return {
-    title: FACTORS[s.factor].label,
+    title: factors[s.factor].label,
     viz: 'stat',
     unit: sliUnit(s),
     decimals: s.decimals,
     ...sliSteps(s),
     textMode: p.text_mode,
     sparkline: false,
-    link: scanLink(s.factor),
+    link: scanLink(factors, s.factor),
     question: `${s.id} ${s.title}: ${s.definition}. ${sloText(s)} Click to scan by workflow.`,
     targets: [{ expr: fleetExpr(s), legend: named ? sliLabel(s) : undefined }],
   };
 }
 
-function buildPanel(dash, p, where) {
+function buildPanel(dash, p, where, { factors, byId }) {
   checkKeys(p, PANEL_KEYS, where);
   if (!VIZ.includes(p.viz)) fail(where, `viz must be one of ${VIZ.join(', ')}`);
-  const slis = (p.slis ?? []).map((id) => SLI_BY_ID.get(id) ?? fail(where, `unknown SLI ${id}`));
+  const slis = (p.slis ?? []).map((id) => byId.get(id) ?? fail(where, `unknown SLI ${id}`));
   const filters = p.filters ?? dash.filters ?? [];
   for (const v of filters) {
     if (!FILTER_VARIABLES.includes(v)) fail(where, `unknown filter variable "${v}"`);
@@ -345,11 +424,11 @@ function buildPanel(dash, p, where) {
   } else if (!slis.length) {
     fail(where, 'a panel needs `targets` or `slis`');
   } else if (p.viz === 'table') {
-    base = derivedTable(p, slis, ctx, where);
+    base = derivedTable(p, slis, ctx, where, factors);
   } else if (p.viz === 'timeseries') {
     base = derivedSeries(slis);
   } else if (p.viz === 'stat' && slis.length === 1) {
-    base = derivedStat(p, slis[0]);
+    base = derivedStat(p, slis[0], factors);
   } else {
     fail(where, `${p.viz} panels derived from SLIs need targets`);
   }
@@ -375,7 +454,7 @@ function buildPanel(dash, p, where) {
     ...(p.at ? { at: p.at } : {}),
     ...(p.w ? { w: p.w } : {}),
     ...(p.h ? { h: p.h } : {}),
-    ...(p.link ? { link: resolveLink(p.link, where) } : {}),
+    ...(p.link ? { link: resolveLink(factors, p.link, where) } : {}),
     tier: p.tier ?? 'A',
     slis: slis.map((s) => s.id),
   };
@@ -385,8 +464,9 @@ function buildPanel(dash, p, where) {
   return panel;
 }
 
-export function parseDashboards(source, file = 'dashboards.yaml') {
-  const doc = parseYaml(source);
+export function parseDashboards(source, file = 'dashboards.yaml', model = DEFAULT_MODEL) {
+  const { factors } = model;
+  const doc = parseSource(source, file);
   checkKeys(doc, ['dashboards'], file);
   if (!Array.isArray(doc.dashboards)) fail(file, 'needs a `dashboards` list');
   const known = new Set([...VARIABLE_NAMES, ...Object.keys(TEXTBOX_VARIABLES)]);
@@ -398,13 +478,13 @@ export function parseDashboards(source, file = 'dashboards.yaml') {
     if (!Array.isArray(d.variables)) fail(where, 'missing "variables"');
     for (const v of d.variables) if (!known.has(v)) fail(where, `unknown variable "${v}"`);
     if (!Array.isArray(d.panels) || !d.panels.length) fail(where, 'missing "panels"');
-    const sections = [{ panels: d.panels.map((p, j) => buildPanel(d, p, `${where} panels[${j}]`)) }];
+    const sections = [{ panels: d.panels.map((p, j) => buildPanel(d, p, `${where} panels[${j}]`, model)) }];
     for (const [k, s] of (d.sections ?? []).entries()) {
       checkKeys(s, SECTION_KEYS, `${where} sections[${k}]`);
       sections.push({
         title: s.title,
         collapsed: Boolean(s.collapsed),
-        panels: s.panels.map((p, j) => buildPanel(d, p, `${where} sections[${k}].panels[${j}]`)),
+        panels: s.panels.map((p, j) => buildPanel(d, p, `${where} sections[${k}].panels[${j}]`, model)),
       });
     }
     return {
@@ -422,10 +502,51 @@ export function parseDashboards(source, file = 'dashboards.yaml') {
     const dup = vals.find((v, i) => vals.indexOf(v) !== i);
     if (dup) fail(file, `duplicate dashboard ${key} "${dup}"`);
   }
-  for (const f of Object.values(FACTORS)) if (!defs.some((d) => d.uid === f.dashboard)) fail(file, `factor dashboard ${f.dashboard} is not defined`);
+  for (const f of Object.values(factors)) if (!defs.some((d) => d.uid === f.dashboard)) fail(file, `factor dashboard ${f.dashboard} is not defined`);
   checkSchema('dashboards', doc, file);
   return defs;
 }
 
-export const DASHBOARDS = parseDashboards(load('dashboards.yaml'));
 export { DRILLDOWN_UID };
+
+// Runs every validation stage for the definition set in `dir` without writing anything or touching the
+// network (OBS-037). Schema problems of both files are all reported; otherwise the first problem found.
+export function validateDefinitions(dir = DEFINITIONS_DIR) {
+  const files = { slis: 'slis.yaml', dashboards: 'dashboards.yaml' };
+  const sources = {};
+  const issues = [];
+  for (const [key, name] of Object.entries(files)) {
+    try {
+      sources[key] = readDefinition(dir, name);
+    } catch (e) {
+      issues.push(...e.issues);
+    }
+  }
+  if (issues.length) return { issues };
+
+  // Schema stage first, so a malformed file yields every structural error at once.
+  const docs = {};
+  for (const [key, name] of Object.entries(files)) {
+    try {
+      docs[key] = parseSource(sources[key], name);
+    } catch (e) {
+      issues.push(...e.issues);
+      continue;
+    }
+    try {
+      issues.push(...schemaIssues(key, docs[key], name));
+    } catch (e) {
+      issues.push({ file: name, path: '', message: `cannot check schema: ${e.message}` });
+    }
+  }
+  if (issues.length) return { issues };
+
+  try {
+    const { slis, dashboards, factors } = loadDefinitions(dir);
+    const panels = dashboards.reduce((n, d) => n + d.sections.reduce((m, s) => m + s.panels.length, 0), 0);
+    return { issues, summary: { slis: slis.length, dashboards: dashboards.length, panels, factors: Object.keys(factors).length } };
+  } catch (e) {
+    if (!(e instanceof DefinitionError)) throw e;
+    return { issues: e.issues.length ? e.issues : [{ file: '', path: '', message: e.message }] };
+  }
+}
