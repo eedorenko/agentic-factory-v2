@@ -3,9 +3,9 @@
 issue: #611 (PR #614)
 branch: executor/611-write-an-end-to-end-guide-visualizing-gh-aw-metrics-with-prometheus-and-grafana
 pr: #614
-phase: verification (awaiting re-review)
+phase: verification (awaiting re-review of 2e10136)
 checkpoint: Wait for reviewer re-review on #614. If APPROVED review exists, call merge_pr then post @executor; then post-merge Run B (Testing -> Done). Cannot do clean-cluster test (human item).
-runs: 3
+runs: 4
 
 # Understanding
 - Docs only: docs/guides/visualizing-gh-aw-metrics-prometheus-grafana.md, observability/collector/otel-collector.yaml.
@@ -17,4 +17,5 @@ runs: 3
 - max_stale 180m remains untested (documented in PR body).
 
 # Run log
-- run 3: addressed review feedback, committed locally, pushed via push_to_pull_request_branch.
+- run 3: addressed Copilot+reviewer feedback.
+- run 4: reviewer HIGH (guide smoke-test lacked --no-import) fixed in 2e10136, pushed.
