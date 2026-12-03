@@ -3,9 +3,9 @@
 issue: #611 (PR #614)
 branch: executor/611-write-an-end-to-end-guide-visualizing-gh-aw-metrics-with-prometheus-and-grafana
 pr: #614
-phase: verification (awaiting re-review of 57a16e6 (fixes for reviewer's 5 findings on c219c45); human sign-off + clean-cluster run)
-checkpoint: Dormant-ish. Wait for reviewer re-review of c219c45 (diagram + quickstart.sh). Address findings. Do NOT merge without an APPROVED review (check via pull_request_read get_reviews). If APPROVED: merge_pr then post @executor; Run B = verify merged -> Testing -> Done. Cannot run quickstart/cluster (no docker daemon in sandbox) - human item.
-runs: 7
+phase: verification (awaiting re-review of fc63475 (fixes for reviewer's 3 Medium + 1 Low on 57a16e6); human sign-off + clean-cluster run)
+checkpoint: Dormant. Wait for reviewer re-review. Do NOT merge without an APPROVED review (pull_request_read get_reviews). If APPROVED: merge_pr then post @executor; Run B = verify merged -> Testing -> Done. Cannot run quickstart/cluster (no docker daemon) - human item.
+runs: 8
 
 # Understanding
 - Docs/infra only: docs/guides/visualizing-gh-aw-metrics-prometheus-grafana.md, observability/collector/otel-collector.yaml, observability/quickstart.sh.
@@ -26,3 +26,4 @@ runs: 7
 - run 5: verified --no-import exists; asked human to close dup PR #615.
 - run 6: added Mermaid architecture diagram + quickstart.sh + guide section; npm test 76/76; pushed.
 - run 7: fixed reviewer's 5 findings on c219c45 (collector restart only if ConfigMap 'configured', seeder ServiceMonitor label app=gh-aw-seeder, removed 'gh-aw default' port claim, documented credential exposure, rewrote PR body). Commit 57a16e6; npm test 76/76. push_to_pull_request_branch needs repo=eedorenko/agentic-factory-v2.
+- run 8: fixed 57a16e6 findings: STATE_DIR=$STATE_ROOT/$CLUSTER (per-cluster pid/creds, destroy scoped), retention 7d->30d, guide:34 wording. Commit fc63475; npm test 76/76, bash -n+shellcheck clean.
