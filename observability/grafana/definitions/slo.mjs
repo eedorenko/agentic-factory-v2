@@ -210,33 +210,6 @@ export const gaugeUnit = (sli) => (sli.suffix ? `suffix:${sli.suffix}` : sli.uni
 // Series name shown under the gauge, also the key for the per-SLI field overrides.
 export const gaugeLabel = (sli) => `${sli.title} (SLO ${sli.dir === 'min' ? '≥' : '≤'} ${fmt(sli, sli.slo)})`;
 
-export const gaugeSlis = (factor) => SLIS.filter((s) => s.factor === factor && !s.informational);
-
-// Headroom: < 0 breached, 0..1 approaching, >= 1 comfortable. Measured in "warn bands" so SLIs with
-// different units compare. Count SLIs have no band: 3 when met, -1 when breached.
-export function marginExpr(sli) {
-  const e = `(${fleetExpr(sli)})`; // SLI queries contain a top-level `or`, so group before arithmetic
-  if (sli.warn === undefined) return `((${e} ${sli.dir === 'min' ? '>=' : '<='} bool ${sli.slo}) * 4 - 1)`;
-  const band = +Math.abs(sli.warn - sli.slo).toFixed(10);
-  return sli.dir === 'min' ? `((${e} - ${sli.slo}) / ${band})` : `((${sli.slo} - ${e}) / ${band})`;
-}
-
-// One query per SLI of the factor. Query i returns its SLI's actual value only while that SLI is the
-// factor's worst (smallest headroom; ties go to the earlier SLI), so at most one gauge is drawn. Keeping
-// the SLIs in separate queries lets each carry its own unit, range and thresholds via a byFrameRefID override.
-export function worstSliTargets(factor) {
-  const slis = gaugeSlis(factor);
-  const tag = (expr, sli) => `label_replace(${expr}, "sli", ${JSON.stringify(sli.id)}, "", "")`;
-  const margins = slis.map((s) => tag(marginExpr(s), s));
-  const none = 'label_replace(vector(1e9), "sli", "none", "", "")';
-  const lowest = (list) => `scalar(min(${[...list, none].join(' or ')}))`;
-  return slis.map((s, i) => ({
-    sli: s,
-    legend: gaugeLabel(s),
-    expr: `(${fleetExpr(s)}) and on() ((${marginExpr(s)}) < ${lowest(margins.slice(0, i))}) and on() ((${marginExpr(s)}) <= ${lowest(margins.slice(i + 1))})`,
-  }));
-}
-
 export function alertRulesYaml() {
   const rules = SLIS.filter((s) => s.alert).map((s) => {
     const a = s.alert;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { generateAll, generateAlerts, buildDashboard, DEFINITIONS, DASHBOARD_DIR, ALERTS_FILE } from './generate.mjs';
-import { SLIS, SLI_BY_ID, FACTORS, thresholdSteps, fleetExpr, gaugeSteps, gaugeLabel, gaugeSlis } from '../definitions/slo.mjs';
+import { SLIS, SLI_BY_ID, FACTORS, thresholdSteps, fleetExpr, gaugeSteps, gaugeLabel } from '../definitions/slo.mjs';
 import { allMetricNames, ALIAS_NAMES, LABELS, VARIABLE_NAMES, TEXTBOX_VARIABLES, METRICS } from '../definitions/common.mjs';
 
 const dashboards = DEFINITIONS.map((def) => ({ def, json: buildDashboard(def) }));

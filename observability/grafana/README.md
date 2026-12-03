@@ -15,12 +15,12 @@ thresholds, and are organised **glance -> scan -> commit**.
 | Scan | `gh-aw / SLO Cost efficiency` | Which workflows burn tokens without matching output? |
 | Commit | `gh-aw / Workflow Drilldown` | Why is this workflow violating an SLO? |
 
-Start at the overview: a telemetry-health banner and five gauges, one per happiness factor
-(Availability, Responsiveness, Throughput, Quality, Cost efficiency). Each gauge shows the actual
-value of that factor's worst SLI (the one with the least headroom to its SLO), for example "p95 duration
-8.3 min" against a 20 min ceiling. The SLI name and SLO are printed under the gauge and the threshold
-markers show where the limits are: green (comfortable), yellow (approaching) or red (breached).
-All green means everything is fine. Click a gauge to scan which workflows violate that factor's SLOs, then click a
+Start at the overview: a telemetry-health banner and five stat tiles, one per happiness factor
+(Availability, Responsiveness, Throughput, Quality, Cost efficiency). Each tile shows the current value of
+that factor's headline SLI (A2, R1, T1, Q1, C2), for example "p95 duration 8.3 min", with the SLO printed
+under it and coloured green (met), orange (amber margin) or red (breached). A green tile means that one SLI is met;
+the factor's other SLIs (A1, T2, Q2, Q3, C1, C3, C4) are not on the overview, so check the scan dashboards too.
+Click a tile to scan which workflows violate that factor's SLOs, then click a
 workflow to drill down. Individual SLIs live in the scan dashboards. The
 SLI definitions and thresholds are tabulated in the spec; the PromQL is in `definitions/slo.mjs`.
 

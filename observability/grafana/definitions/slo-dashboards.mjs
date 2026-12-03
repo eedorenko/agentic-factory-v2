@@ -4,8 +4,8 @@
 // The commit tier lives in workflow-drilldown.mjs.
 import { LABELS, count, bucket, counter, nonCacheInput, costExpr, sum, inc, sel, RATE } from './common.mjs';
 import {
-  FACTORS, SLIS, SLI_BY_ID, sliIds, fleetExpr, workflowExpr, scopedExpr, worstSliTargets,
-  thresholdSteps, sloText, gaugeSteps, gaugeUnit, gaugeLabel, gaugeSlis,
+  FACTORS, SLIS, SLI_BY_ID, fleetExpr, workflowExpr, scopedExpr,
+  thresholdSteps, sloText, gaugeUnit, gaugeLabel,
 } from './slo.mjs';
 
 const W = LABELS.workflow;
@@ -60,7 +60,8 @@ function overview() {
     panels.push({
       title: f.label,
       viz: 'stat',
-      unit: s.unit,
+      unit: gaugeUnit(s),
+      decimals: s.decimals,
       thresholds: t ? t.steps : undefined,
       thresholdBase: t ? t.base : undefined,
       textMode: 'value_and_name',
@@ -78,7 +79,7 @@ function overview() {
   return {
     uid: 'gh-aw-slo-overview',
     title: 'gh-aw / SLO Overview',
-    description: 'Glance: is the agentic-workflow fleet meeting expectations right now, and which happiness factor is not? Five gauges, one per happiness factor, each showing the actual value of its worst SLI against the SLO: green (comfortable), yellow (approaching) or red (breached). Click a gauge to scan which workflows violate it.',
+    description: 'Glance: is the agentic-workflow fleet meeting expectations right now, and which happiness factor is not? Five stat tiles, one per happiness factor, each showing the current value of the factor headline SLI, coloured against its SLO. Other SLIs of the factor are on its scan dashboard. Click a tile to scan which workflows violate it.',
     tags: ['slo', 'glance'],
     variables: ['slo_window', 'gh_repo'],
     sections: [{ panels }],

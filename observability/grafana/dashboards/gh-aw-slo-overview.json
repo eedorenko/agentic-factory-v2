@@ -1,7 +1,7 @@
 {
   "uid": "gh-aw-slo-overview",
   "title": "gh-aw / SLO Overview",
-  "description": "Glance: is the agentic-workflow fleet meeting expectations right now, and which happiness factor is not? Five gauges, one per happiness factor, each showing the actual value of its worst SLI against the SLO: green (comfortable), yellow (approaching) or red (breached). Click a gauge to scan which workflows violate it.",
+  "description": "Glance: is the agentic-workflow fleet meeting expectations right now, and which happiness factor is not? Five stat tiles, one per happiness factor, each showing the current value of the factor headline SLI, coloured against its SLO. Other SLIs of the factor are on its scan dashboard. Click a tile to scan which workflows violate it.",
   "tags": [
     "gh-aw",
     "otel",
@@ -524,11 +524,12 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "unit": "suffix:×",
           "noValue": "No data",
           "color": {
             "mode": "thresholds"
           },
+          "decimals": 2,
           "thresholds": {
             "mode": "absolute",
             "steps": [
