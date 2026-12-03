@@ -1,18 +1,17 @@
-// Builds importable Grafana dashboard JSON (schema 39) from the definitions in ./definitions.
+// Builds importable Grafana dashboard JSON (schema 39) and Prometheus alert rules from the YAML
+// definitions in ../definitions (slis.yaml, dashboards.yaml); see definitions.mjs for the schema.
 //   node generate.mjs           write dashboards/*.json
 //   node generate.mjs --check   fail if committed JSON differs from generator output
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { VARIABLES, TEXTBOX_VARIABLES, VARIABLE_NAMES, ACTIONS_LINK } from '../definitions/common.mjs';
-import { SLO_DASHBOARDS } from '../definitions/slo-dashboards.mjs';
-import drilldown from '../definitions/workflow-drilldown.mjs';
-import { alertRulesYaml } from '../definitions/slo.mjs';
+import { DASHBOARDS, alertRulesYaml } from './definitions.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const DASHBOARD_DIR = join(here, '..', 'dashboards');
 export const ALERTS_FILE = join(here, '..', 'alerts', 'alerts.rules.yml');
-export const DEFINITIONS = [...SLO_DASHBOARDS, drilldown];
+export const DEFINITIONS = DASHBOARDS;
 
 const DS = { type: 'prometheus', uid: '${ds}' };
 const GRID_WIDTH = 24;

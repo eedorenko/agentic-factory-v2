@@ -130,7 +130,7 @@
       "id": 1,
       "type": "table",
       "title": "Quality SLIs per workflow (worst first, click a workflow to drill down)",
-      "description": "Which workflows are violating the Quality SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Jobs in window\" is the number of runs in the selected SLO window — low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: Q1, Q2, Q3.",
+      "description": "Which workflows are violating the Quality SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Jobs in window\" is the number of runs in the selected SLO window: low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: Q1, Q2, Q3.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -380,7 +380,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "Q1 Job success ratio vs SLO",
-      "description": "Q1 Job success ratio: successful jobs / non-cancelled jobs. SLO: SLO: ≥ 95% (amber ≥ 90%).. Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: Q1.",
+      "description": "Q1 Job success ratio: successful jobs / non-cancelled jobs. SLO: ≥ 95% (amber ≥ 90%). Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: Q1.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -518,7 +518,7 @@
       "id": 3,
       "type": "timeseries",
       "title": "Q2 Tool call success ratio vs SLO",
-      "description": "Q2 Tool call success ratio: tool calls with status ok / all tool calls. SLO: SLO: ≥ 90% (amber ≥ 80%).. Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: Q2.",
+      "description": "Q2 Tool call success ratio: tool calls with status ok / all tool calls. SLO: ≥ 90% (amber ≥ 80%). Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: Q2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -656,7 +656,7 @@
       "id": 4,
       "type": "timeseries",
       "title": "Q3 Incomplete-run rate vs SLO",
-      "description": "Q3 Incomplete-run rate: report_incomplete safe outputs / agent runs. SLO: SLO: ≤ 5% (amber ≤ 10%).. Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: Q3.",
+      "description": "Q3 Incomplete-run rate: report_incomplete safe outputs / agent runs. SLO: ≤ 5% (amber ≤ 10%). Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: Q3.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"

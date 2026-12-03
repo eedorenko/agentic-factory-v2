@@ -1,0 +1,70 @@
+# Definitions
+
+Declarative input for the dashboard generator. Nothing here is code.
+
+| File | Holds |
+| --- | --- |
+| `slis.yaml` | Happiness factors, the SLI table (PromQL, SLO, amber margin, unit) and alert rules |
+| `dashboards.yaml` | Dashboard structure: which panels, in which order, linking where |
+| `common.mjs` | The metric and label name map (collector-mapping fixes are one line here) and shared PromQL building blocks |
+
+The generator (`tools/generate.mjs`, later `gh aw observability generate`) reads the two YAML files and writes
+`dashboards/*.json` and `alerts/alerts.rules.yml`. Field-by-field schema: the header of each YAML file and
+section 4 of `specs/grafana-dashboards-spec.md`.
+
+## PromQL templates
+
+An `expr` is PromQL text with `{{function arg ...}}` calls that the generator expands. Calls nest.
+Arguments are separated by whitespace:
+
+- `key=value`, `key!=value`: a label matcher (or an option, see each function)
+- `{{...}}`: a nested call
+- `"..."`: a PromQL fragment, for arithmetic around a call, for example `"{{jobs window=7d}} / 7"`
+
+The caller, not the template, decides the scope. At fleet level there is no filter and one value. In a scan
+table the dashboard's `$workflow` filter is added and the result is grouped by workflow. The same SLI
+template serves both.
+
+Label names: `workflow`, `job`, `engine`, `model`, `result`, `tool_status`, `output_type`, `error_type`,
+`token_type`, `le`. Metric keys are the keys of `METRICS` in `common.mjs`.
+
+Options shared by the series functions: `window=W` (a range such as `6h`, `$slo_window`, `$__range`),
+`by=a,b` (group by these labels; `by=none` forces one value), `fn=rate` (use `rate()` over
+`$__rate_interval` instead of `increase()`).
+
+| Function | Expands to |
+| --- | --- |
+| `{{series KEY [_suffix] [matchers] [options]}}` | A summed counter delta or rate for the metric `KEY`; `_suffix` selects `_count`, `_bucket` or `_sum` of a histogram |
+| `{{jobs [matchers] [options]}}` | Job completions (`gh_aw_job_duration_seconds_count`) |
+| `{{outputs [type=T] [options]}}` | Safe-output items; `type` is the safe-output type |
+| `{{tool_calls [status=ok] [options]}}` | Tool calls; `status` is `ok` or `error` |
+| `{{tokens type=T [options]}}` | Tokens of one type: `input`, `output`, `cache_read`, `cache_write` |
+| `{{total_tokens [window=W] [by=...]}}` | `input + output + cache_write`. `input` already includes cache reads, so cache reads are not added again |
+| `{{non_cache_input [fn=rate] [window=W]}}` | `input - cache_read`, floored at 0 |
+| `{{cost [fn=rate] [window=W]}}` | Estimated USD from the `$price_*` variables (per 1M tokens); per hour with `fn=rate` |
+| `{{quantile PHI [metric=M] [fn=rate] [window=W] [by=...] [matchers]}}` | `histogram_quantile` over a histogram (`jobDuration` by default, also `agentDuration`, `agentTurns`) |
+| `{{active_workflows window=W}}` | Number of workflows with at least one job in the window |
+| `{{otlp_failures [default_window=W]}}` | OTLP export failures (never workflow-scoped) |
+| `{{ratio NUM DEN}}` | `NUM / DEN`, "No data" when `DEN` is 0, a real 0 when `NUM` is absent and `DEN` is positive |
+| `{{or_zero EXPR}}` | `EXPR or vector(0)` at fleet level, so "series absent" counts as 0 events |
+| `{{round EXPR}}` | `round(EXPR)` |
+| `{{per_hour EXPR}}` | `EXPR * 3600`, for per-second rates |
+
+Examples from `slis.yaml`:
+
+```yaml
+expr: "{{ratio {{jobs result=timed_out}} {{jobs result!=cancelled}}}}"       # A2
+expr: "{{ratio {{total_tokens window=1d}} \"{{total_tokens window=7d}} / 7\"}}"  # C2 (quoted form)
+expr: "{{quantile 0.95 job=agent}}"                                          # R1
+```
+
+A typo in a function name, label, metric key or option fails generation (and `npm test`) with the file and
+the offending SLI or panel.
+
+## Adding things
+
+- A new SLI: add an entry to `slis.yaml`, then list it on its factor's scan dashboard in `dashboards.yaml`
+  (a `table` or `timeseries` panel with `slis: [ID]`). Thresholds, SLO lines and alerts follow from the entry.
+- A new panel: add it to `dashboards.yaml` with `targets`. Run `node observability/grafana/tools/generate.mjs`.
+- A new template function: add it to `tools/templates.mjs`, document it in the table above, and add a unit test
+  in `tools/definitions.test.js` (a test fails when a function is undocumented).

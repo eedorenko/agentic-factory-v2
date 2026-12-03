@@ -1,0 +1,263 @@
+# The SLI table: the single source for glance tiles, scan-table thresholds, SLI-vs-SLO lines
+# and alert rules. Changing an SLO or amber margin here changes all of them.
+#
+# Happiness factor -> SLI (a PromQL ratio/quantile) -> SLO (threshold) -> dashboard tier.
+# Read by tools/generate.mjs (later: `gh aw observability generate`). Schema and processing
+# rules: specs/grafana-dashboards-spec.md. Template functions used by `expr`: see README.md
+# in this directory.
+#
+# SLI fields
+#   id            stable id, letter of the factor plus a number (A1, R1, ...)
+#   factor        key under `factors`
+#   title         short name shown in tables and legends
+#   definition    one sentence: what the SLI measures
+#   unit          Grafana unit (percentunit, s, short, none)
+#   suffix        optional text appended to a `none` unit (for example "×")
+#   decimals      optional fixed number of decimals
+#   dir           min = higher is better (SLO is a floor), max = lower is better (SLO is a ceiling)
+#   slo           the SLO threshold
+#   amber         optional margin beyond the SLO before the value turns red
+#   integer       counts: "any" means >= 1, because increase() is fractional
+#   informational no SLO, shown next to a related SLI
+#   expr          PromQL with {{template}} calls
+#   alert         optional alert rule, one per breached SLO
+#     name, window, for, severity, summary, description
+#     min_jobs        do not fire below this many jobs in the alert window (quiet-fleet guard)
+#     min_jobs_where  matchers selecting which jobs are counted for min_jobs, e.g. "job=agent"
+
+factors:
+  availability:
+    label: Availability
+    happy: workflows run when triggered and are not stuck or dead
+    dashboard: gh-aw-slo-availability
+  responsiveness:
+    label: Responsiveness
+    happy: work starts and finishes promptly
+    dashboard: gh-aw-slo-responsiveness
+  throughput:
+    label: Throughput
+    happy: runs are productive and work gets done
+    dashboard: gh-aw-slo-throughput
+  quality:
+    label: Quality
+    happy: low failure rate and clean completions
+    dashboard: gh-aw-slo-quality
+  cost:
+    label: Cost efficiency
+    happy: tokens per useful output and a reasonable burn rate
+    dashboard: gh-aw-slo-cost
+
+slis:
+  - id: A1
+    factor: availability
+    title: Fleet liveness
+    definition: jobs reported in the last 6h
+    unit: short
+    dir: min
+    slo: 1
+    integer: true
+    expr: "{{or_zero {{round {{jobs window=6h}}}}}}"
+    alert:
+      name: GhAwFleetSilent
+      window: 6h
+      for: 0m
+      severity: warning
+      summary: No gh-aw jobs reported in 6 hours
+      description: Either nothing ran or telemetry is broken; check A4 on the SLO overview.
+
+  - id: A2
+    factor: availability
+    title: Timeout ratio
+    definition: jobs ending timed_out / non-cancelled jobs
+    unit: percentunit
+    dir: max
+    slo: 0.02
+    amber: 0.04
+    expr: "{{ratio {{jobs result=timed_out}} {{jobs result!=cancelled}}}}"
+    alert:
+      name: GhAwTimedOutJobs
+      window: 6h
+      for: 15m
+      severity: warning
+      min_jobs: 5
+      min_jobs_where: result!=cancelled
+      summary: gh-aw timeout ratio above the 2% SLO
+      description: Jobs are hitting their timeout. Open the Availability scan dashboard to see which workflows.
+
+  - id: A3
+    factor: availability
+    title: Silent workflows
+    definition: workflows active in the last 7d but silent in the last 24h (informational, event-driven workflows are legitimately quiet)
+    unit: short
+    informational: true
+    expr: "({{active_workflows window=7d}}) - ({{active_workflows window=24h}})"
+
+  - id: A4
+    factor: availability
+    title: Telemetry health
+    definition: OTLP export failures in the last hour (trust gate, when red every other tile may be understated)
+    unit: short
+    dir: max
+    slo: 0
+    integer: true
+    expr: "{{or_zero {{round {{otlp_failures default_window=1h}}}}}}"
+    alert:
+      name: GhAwTelemetryBroken
+      window: 15m
+      for: 15m
+      severity: warning
+      summary: gh-aw is failing to export OTLP telemetry
+      description: Dashboards may under-report until exports recover.
+
+  - id: R1
+    factor: responsiveness
+    title: Agent job p95 duration
+    definition: p95 duration of agent jobs
+    unit: s
+    dir: max
+    slo: 1200
+    amber: 1500
+    expr: "{{quantile 0.95 job=agent}}"
+    alert:
+      name: GhAwSlowAgentJobs
+      window: 6h
+      for: 30m
+      severity: warning
+      min_jobs: 5
+      min_jobs_where: job=agent
+      summary: gh-aw agent job p95 duration above the 20 minute SLO
+      description: Agent jobs are slow. Open the Responsiveness scan dashboard.
+
+  - id: R2
+    factor: responsiveness
+    title: Agent job p50 duration
+    definition: median duration of agent jobs, shown next to R1
+    unit: s
+    informational: true
+    expr: "{{quantile 0.5 job=agent}}"
+
+  - id: T1
+    factor: throughput
+    title: Throughput vs baseline
+    definition: successful agent runs in the last 24h / 7d daily average
+    unit: percentunit
+    dir: min
+    slo: 0.6
+    amber: 0.4
+    expr: >-
+      {{ratio {{jobs job=agent result=success window=1d}}
+      "{{jobs job=agent result=success window=7d}} / 7"}}
+
+  - id: T2
+    factor: throughput
+    title: Productive outputs per agent run
+    definition: non-noop safe outputs / agent runs
+    unit: none
+    decimals: 2
+    dir: min
+    slo: 0.5
+    amber: 0.3
+    expr: "{{ratio {{outputs type!=noop}} {{jobs job=agent}}}}"
+
+  - id: Q1
+    factor: quality
+    title: Job success ratio
+    definition: successful jobs / non-cancelled jobs
+    unit: percentunit
+    dir: min
+    slo: 0.95
+    amber: 0.9
+    expr: "{{ratio {{jobs result=success}} {{jobs result!=cancelled}}}}"
+    alert:
+      name: GhAwHighFailureRate
+      window: 1h
+      for: 15m
+      severity: warning
+      min_jobs: 5
+      min_jobs_where: result!=cancelled
+      summary: gh-aw job success ratio below the 95% SLO
+      description: Open the Quality scan dashboard to see which workflows are failing.
+
+  - id: Q2
+    factor: quality
+    title: Tool call success ratio
+    definition: tool calls with status ok / all tool calls
+    unit: percentunit
+    dir: min
+    slo: 0.9
+    amber: 0.8
+    expr: "{{ratio {{tool_calls status=ok}} {{tool_calls}}}}"
+
+  - id: Q3
+    factor: quality
+    title: Incomplete-run rate
+    definition: report_incomplete safe outputs / agent runs
+    unit: percentunit
+    dir: max
+    slo: 0.05
+    amber: 0.1
+    expr: "{{ratio {{outputs type=report_incomplete}} {{jobs job=agent}}}}"
+    alert:
+      name: GhAwHighIncompleteRate
+      window: 6h
+      for: 30m
+      severity: warning
+      min_jobs: 5
+      min_jobs_where: job=agent
+      summary: More than 5% of gh-aw agent runs end as incomplete
+      description: Agents are reporting they could not finish. Open the Quality scan dashboard.
+
+  - id: C1
+    factor: cost
+    title: Tokens per productive output vs baseline
+    definition: (tokens / non-noop outputs over 7d) / (same over 28d)
+    unit: none
+    suffix: "×"
+    decimals: 2
+    dir: max
+    slo: 1.5
+    amber: 2
+    expr: >-
+      ({{ratio {{total_tokens window=7d}} {{outputs type!=noop window=7d}}}})
+      / (({{ratio {{total_tokens window=28d}} {{outputs type!=noop window=28d}}}}) > 0)
+
+  - id: C2
+    factor: cost
+    title: Burn rate vs baseline
+    definition: tokens in the last 24h / 7d daily average
+    unit: none
+    suffix: "×"
+    decimals: 2
+    dir: max
+    slo: 2
+    amber: 3
+    expr: >-
+      {{ratio {{total_tokens window=1d}} "{{total_tokens window=7d}} / 7"}}
+    alert:
+      name: GhAwTokenBurnSpike
+      for: 1h
+      severity: warning
+      summary: gh-aw token burn over 2x the 7-day daily average
+      description: Open the Cost scan dashboard to see which workflows are burning tokens.
+
+  - id: C3
+    factor: cost
+    title: Cache hit ratio
+    definition: cache-read tokens / input tokens
+    unit: percentunit
+    dir: min
+    slo: 0.4
+    amber: 0.2
+    expr: "{{ratio {{tokens type=cache_read}} {{tokens type=input}}}}"
+
+  - id: C4
+    factor: cost
+    title: Credit and rate-limit events
+    definition: AI credit limit-exceeded plus rate-limit errors
+    unit: short
+    dir: max
+    slo: 0
+    integer: true
+    expr: >-
+      {{or_zero "round({{or_zero {{series creditsLimitExceeded}}}}
+      + {{or_zero {{series creditsRateLimit}}}})"}}

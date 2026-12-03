@@ -202,7 +202,7 @@
       "id": 1,
       "type": "table",
       "title": "Cost efficiency SLIs per workflow (worst first, click a workflow to drill down)",
-      "description": "Which workflows are violating the Cost efficiency SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Jobs in window\" is the number of runs in the selected SLO window — low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: C1, C2, C3.",
+      "description": "Which workflows are violating the Cost efficiency SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Jobs in window\" is the number of runs in the selected SLO window: low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: C1, C2, C3.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -280,7 +280,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "none"
+                "value": "suffix:×"
               },
               {
                 "id": "decimals",
@@ -322,7 +322,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "none"
+                "value": "suffix:×"
               },
               {
                 "id": "decimals",
@@ -460,7 +460,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "C1 Tokens per productive output vs baseline vs SLO",
-      "description": "C1 Tokens per productive output vs baseline: (tokens / non-noop outputs over 7d) / (same over 28d). SLO: SLO: ≤ 1.5× (amber ≤ 2×).. Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: C1.",
+      "description": "C1 Tokens per productive output vs baseline: (tokens / non-noop outputs over 7d) / (same over 28d). SLO: ≤ 1.5× (amber ≤ 2×). Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: C1.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -508,7 +508,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "unit": "suffix:×",
           "noValue": "No data",
           "color": {
             "mode": "palette-classic"
@@ -599,7 +599,7 @@
       "id": 3,
       "type": "timeseries",
       "title": "C2 Burn rate vs baseline vs SLO",
-      "description": "C2 Burn rate vs baseline: tokens in the last 24h / 7d daily average. SLO: SLO: ≤ 2× (amber ≤ 3×).. Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: C2.",
+      "description": "C2 Burn rate vs baseline: tokens in the last 24h / 7d daily average. SLO: ≤ 2× (amber ≤ 3×). Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: C2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -647,7 +647,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "unit": "suffix:×",
           "noValue": "No data",
           "color": {
             "mode": "palette-classic"
@@ -738,7 +738,7 @@
       "id": 4,
       "type": "timeseries",
       "title": "C3 Cache hit ratio vs SLO",
-      "description": "C3 Cache hit ratio: cache-read tokens / input tokens. SLO: SLO: ≥ 40% (amber ≥ 20%).. Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: C3.",
+      "description": "C3 Cache hit ratio: cache-read tokens / input tokens. SLO: ≥ 40% (amber ≥ 20%). Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: C3.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -876,7 +876,7 @@
       "id": 5,
       "type": "timeseries",
       "title": "C4 Credit and rate-limit events vs SLO",
-      "description": "C4 Credit and rate-limit events: AI credit limit-exceeded plus rate-limit errors. SLO: SLO: ≤ 0.. Red dashed line = SLO threshold. [Tier A]\nSLI: C4.",
+      "description": "C4 Credit and rate-limit events: AI credit limit-exceeded plus rate-limit errors. SLO: ≤ 0. Red dashed line = SLO threshold. [Tier A]\nSLI: C4.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -974,7 +974,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "Tokens per hour by type",
-      "description": "Token consumption per hour broken down by type (input, cache read, cache write, output). Non-cache input = input minus cache reads and writes — the tokens that actually cost full price. [Tier A]\nSLI: C2.",
+      "description": "Token consumption per hour broken down by type (input, cache read, cache write, output). Non-cache input = input minus cache reads: the tokens that cost full price. Cache writes are a separate series. [Tier A]\nSLI: C2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -1003,7 +1003,7 @@
             "uid": "${ds}"
           },
           "refId": "B",
-          "expr": "sum (rate(gen_ai_client_token_usage_total{gh_aw_workflow_name=~\"$workflow\", gen_ai_token_type=\"input_cache_read\"}[$__rate_interval])) * 3600",
+          "expr": "sum(rate(gen_ai_client_token_usage_total{gh_aw_workflow_name=~\"$workflow\",gen_ai_token_type=\"input_cache_read\"}[$__rate_interval])) * 3600",
           "legendFormat": "cache read",
           "instant": false,
           "range": true
@@ -1014,7 +1014,7 @@
             "uid": "${ds}"
           },
           "refId": "C",
-          "expr": "sum (rate(gen_ai_client_token_usage_total{gh_aw_workflow_name=~\"$workflow\", gen_ai_token_type=\"input_cache_write\"}[$__rate_interval])) * 3600",
+          "expr": "sum(rate(gen_ai_client_token_usage_total{gh_aw_workflow_name=~\"$workflow\",gen_ai_token_type=\"input_cache_write\"}[$__rate_interval])) * 3600",
           "legendFormat": "cache write",
           "instant": false,
           "range": true
@@ -1025,7 +1025,7 @@
             "uid": "${ds}"
           },
           "refId": "D",
-          "expr": "sum (rate(gen_ai_client_token_usage_total{gh_aw_workflow_name=~\"$workflow\", gen_ai_token_type=\"output\"}[$__rate_interval])) * 3600",
+          "expr": "sum(rate(gen_ai_client_token_usage_total{gh_aw_workflow_name=~\"$workflow\",gen_ai_token_type=\"output\"}[$__rate_interval])) * 3600",
           "legendFormat": "output",
           "instant": false,
           "range": true
@@ -1068,7 +1068,7 @@
       "id": 7,
       "type": "timeseries",
       "title": "Estimated cost per hour (optional)",
-      "description": "Estimated dollar cost per hour: token counts multiplied by the price variables (USD per 1M tokens, default 0 — set them to see real cost). Informational, not an SLO. [Tier A]\nSLI: C2.",
+      "description": "Estimated dollar cost per hour: token counts multiplied by the price variables (USD per 1M tokens, default 0, set them to see real cost). Informational, not an SLO. [Tier A]\nSLI: C2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"

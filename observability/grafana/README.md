@@ -15,33 +15,35 @@ thresholds, and are organised **glance -> scan -> commit**.
 | Scan | `gh-aw / SLO Cost efficiency` | Which workflows burn tokens without matching output? |
 | Commit | `gh-aw / Workflow Drilldown` | Why is this workflow violating an SLO? |
 
-Start at the overview: a telemetry-health banner and five stat tiles, one per happiness factor
-(Availability, Responsiveness, Throughput, Quality, Cost efficiency). Each tile shows the current value of
-that factor's headline SLI (A2, R1, T1, Q1, C2), for example "p95 duration 8.3 min", with the SLO printed
-under it and coloured green (met), orange (amber margin) or red (breached). A green tile means that one SLI is met;
-the factor's other SLIs (A1, T2, Q2, Q3, C1, C3, C4) are not on the overview, so check the scan dashboards too.
-Click a tile to scan which workflows violate that factor's SLOs, then click a
-workflow to drill down. Individual SLIs live in the scan dashboards. The
-SLI definitions and thresholds are tabulated in the spec; the PromQL is in `definitions/slo.mjs`.
+Start at the overview: a telemetry-health banner and one stat per happiness factor (Availability,
+Responsiveness, Throughput, Quality, Cost efficiency). Each stat shows that factor's primary SLI against its
+SLO: green (met), orange (inside the amber margin) or red (breached). The other SLIs of a factor are on its
+scan dashboard, so green on the overview means the primary SLIs are met, not that every SLI is. Click a stat
+to scan which workflows violate that factor's SLOs, then click a workflow to drill down. The SLI table and
+thresholds are in `definitions/slis.yaml` and tabulated in the spec.
 
 ## Layout
 
 ```
-definitions/slo.mjs              the SLI table (factor, PromQL, SLO, amber margin): source of truth for
-                                 tiles, thresholds, SLO lines and alerts. Edit thresholds here.
-definitions/slo-dashboards.mjs   glance and scan dashboards, generated from the SLI table
-definitions/workflow-drilldown.mjs  commit dashboard
-definitions/common.mjs           metric name map, labels, PromQL helpers, variables
+definitions/slis.yaml            the SLI table (factor, PromQL template, SLO, amber margin, alert): source of
+                                 truth for stats, thresholds, SLO lines and alerts. Edit thresholds here.
+definitions/dashboards.yaml      dashboard structure: panels, order, links (declarative)
+definitions/README.md            the {{template}} vocabulary used by `expr` fields
+definitions/common.mjs           metric name map, labels, variables
 dashboards/*.json                generated, importable into Grafana (do not edit by hand)
 alerts/alerts.rules.yml          generated Prometheus alert rules, one per breached SLO
-tools/generate.mjs               definitions -> dashboards and alerts (`--check` fails when stale)
+tools/generate.mjs               YAML definitions -> dashboards and alerts (`--check` fails when stale)
+tools/definitions.mjs            loads and validates the YAML, derives SLI-driven panels
+tools/templates.mjs              expands {{template}} calls into PromQL
+tools/yaml-lite.mjs              dependency-free parser for the YAML subset the definitions use
 tools/smoke-test.mjs             human-run: import into Grafana and run every query
 tools/seed-metrics.mjs           SYNTHETIC data server for trying the dashboards without real telemetry
 METRICS-PROPOSAL.md              upstream metric gaps (G1-G4)
 ```
 
 Edit a definition, then run `node observability/grafana/tools/generate.mjs`. `npm test` fails
-if the committed JSON or alert rules are stale.
+if the committed JSON or alert rules are stale. The generator reads plain YAML, so a future
+`gh aw observability generate` can use the same definition files.
 
 ## Prerequisites
 
@@ -116,7 +118,7 @@ The dashboards link to each other by uid and share the `gh-aw` tag, so import al
 
 - Every panel traces to a happiness factor, SLI and SLO; its description states the question it
   answers, the SLI id, the SLO, its metric tier and which variables it ignores.
-- Glance is fleet level (ignores `$workflow`), has six panels and fits one screen. Tier B (spec-only) metrics
+- Glance is fleet level (ignores `$workflow`), has six panels (banner plus one stat per factor) and fits one screen. Tier B (spec-only) metrics
   sit in a collapsed row in the drilldown and have no alerts.
 - Missing is not zero: ratios use `a / (b > 0)`, so a quiet fleet shows "No data", not 0%.
 - SLIs use `$slo_window`; trends use `$__rate_interval`.

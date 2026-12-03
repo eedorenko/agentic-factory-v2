@@ -1,0 +1,416 @@
+# Dashboard structure for the gh-aw SLO dashboards: glance -> scan -> commit.
+# Read by tools/generate.mjs (later: `gh aw observability generate`), which writes
+# dashboards/*.json. SLIs, SLOs and thresholds come from slis.yaml and are never repeated here.
+# Schema and processing rules: specs/grafana-dashboards-spec.md. Template functions used by
+# `expr`: see README.md in this directory.
+#
+# Dashboard fields
+#   uid, title, description, tags
+#   tier        glance | scan | commit
+#   variables   dashboard variables (see TEXTBOX_VARIABLES / VARIABLES in definitions/common.mjs)
+#   filters     variables whose `label=~"$variable"` matcher is added to every series
+#   window      default window of {{template}} calls that name none ($slo_window, $__range)
+#   panels      the dashboard's panels; `sections` adds titled (optionally collapsed) rows after them
+#
+# Panel fields
+#   viz         stat | table | timeseries | heatmap | bargauge | piechart
+#   title       optional for panels derived from an SLI
+#   slis        SLI ids the panel traces to
+#   at {x, y}   explicit position (glance); otherwise panels flow left to right and wrap at 24
+#   w, h        grid size
+#   link        scan dashboard of a factor, or `actions` (GitHub Actions run list)
+#   targets     [{expr, legend}]; `expr` is PromQL with {{template}} calls
+#   unit, decimals, min, max, stack, thresholds, threshold_base, text_mode, mappings,
+#   transformations, overrides, instant, sort, filters, note, tier (A | B), question
+#
+# A panel without `targets` is derived from its SLIs:
+#   stat + one SLI        the fleet-level value, coloured by the SLI's SLO thresholds
+#   table + SLIs          one row per workflow, worst first, cells coloured by SLO (`columns` adds more)
+#   timeseries + SLIs     the first SLI over time with the SLO and amber lines (the rest as extra series)
+
+dashboards:
+  # ------------------------------------------------------------------ glance
+  - uid: gh-aw-slo-overview
+    title: "gh-aw / SLO Overview"
+    description: "Glance: is the agentic-workflow fleet meeting expectations right now, and which happiness factor is not? One stat per happiness factor shows its primary SLI against the SLO: green (met), orange (inside the amber margin) or red (breached). The other SLIs of each factor are on its scan dashboard. Click a stat to scan which workflows violate it."
+    tier: glance
+    tags: [slo, glance]
+    variables: [slo_window, gh_repo]
+    panels:
+      - title: "Telemetry health (A4): data may be understated when red"
+        viz: stat
+        slis: [A4]
+        at: {x: 0, y: 0}
+        w: 24
+        h: 3
+        link: availability
+        question: "Can the numbers below be trusted? A4 is a trust gate for every other tile."
+        mappings:
+          - type: range
+            options:
+              from: 1
+              to: 1000000000000
+              result: {text: "OTLP export failing: other tiles may be understated", index: 0}
+          - type: range
+            options:
+              from: 0
+              to: 0.999
+              result: {text: "Telemetry healthy", index: 1}
+      - {viz: stat, slis: [A2], at: {x: 0, y: 3}, w: 5, h: 9, text_mode: value_and_name}
+      - {viz: stat, slis: [R1], at: {x: 5, y: 3}, w: 5, h: 9, text_mode: value_and_name}
+      - {viz: stat, slis: [T1], at: {x: 10, y: 3}, w: 4, h: 9, text_mode: value_and_name}
+      - {viz: stat, slis: [Q1], at: {x: 14, y: 3}, w: 5, h: 9, text_mode: value_and_name}
+      - {viz: stat, slis: [C2], at: {x: 19, y: 3}, w: 5, h: 9, text_mode: value_and_name}
+
+  # ------------------------------------------------------------------ scan
+  - uid: gh-aw-slo-availability
+    title: "gh-aw / SLO Availability"
+    description: "Scan: which workflows violate the Availability SLOs (\"workflows run when triggered and are not stuck or dead\"), and since when? Click a workflow to drill down."
+    tier: scan
+    tags: [slo, scan]
+    variables: [workflow, slo_window, gh_repo]
+    filters: [workflow]
+    window: $slo_window
+    panels:
+      - {viz: table, slis: [A2]}
+      - {viz: timeseries, slis: [A1]}
+      - {viz: timeseries, slis: [A2]}
+      - {viz: timeseries, slis: [A4]}
+      - title: A3 Silent workflows (active in 7d, silent in 24h)
+        viz: table
+        slis: [A3]
+        unit: short
+        w: 12
+        h: 8
+        question: "A3 Silent workflows: workflows that ran in the last 7 days but have not run in the last 24 hours. Informational: event-driven workflows are legitimately quiet between triggers."
+        instant: true
+        transformations:
+          - id: organize
+            options:
+              excludeByName: {Time: true}
+              renameByName: {Value: Jobs in 7d}
+        targets:
+          - expr: "{{jobs by=workflow window=7d}} > 0 unless {{jobs by=workflow window=24h}} > 0"
+
+  - uid: gh-aw-slo-responsiveness
+    title: "gh-aw / SLO Responsiveness"
+    description: "Scan: which workflows violate the Responsiveness SLOs (\"work starts and finishes promptly\"), and since when? Click a workflow to drill down."
+    tier: scan
+    tags: [slo, scan]
+    variables: [workflow, slo_window, gh_repo]
+    filters: [workflow]
+    window: $slo_window
+    panels:
+      - {viz: table, slis: [R1, R2]}
+      - {viz: timeseries, slis: [R1, R2]}
+      - title: Agent job duration distribution
+        viz: heatmap
+        slis: [R1]
+        unit: s
+        w: 12
+        h: 8
+        question: "Agent job duration heatmap: shows where job durations cluster across time. A growing dark band at the top means a slow tail is forming, jobs are taking longer."
+        targets:
+          - expr: "{{series jobDuration _bucket job=agent by=le window=$__rate_interval}}"
+            legend: "{{le}}"
+
+  - uid: gh-aw-slo-throughput
+    title: "gh-aw / SLO Throughput"
+    description: "Scan: which workflows violate the Throughput SLOs (\"runs are productive and work gets done\"), and since when? Click a workflow to drill down."
+    tier: scan
+    tags: [slo, scan]
+    variables: [workflow, slo_window, gh_repo]
+    filters: [workflow]
+    window: $slo_window
+    panels:
+      - viz: table
+        slis: [T1, T2]
+        columns:
+          - {name: Pull requests opened (proxy), expr: "{{outputs type=create_pull_request by=workflow}}"}
+          - {name: PRs merged (proxy), expr: "{{outputs type=merge_pr by=workflow}}"}
+      - {viz: timeseries, slis: [T1]}
+      - {viz: timeseries, slis: [T2]}
+      - title: Safe-output items per hour by type
+        viz: timeseries
+        slis: [T2]
+        unit: short
+        stack: true
+        w: 24
+        h: 8
+        question: "Safe-output items produced per hour, broken down by type. Shows what the fleet is delivering over time. PR and merge counts are a repo-specific proxy; they are not an SLO."
+        targets:
+          - expr: "{{per_hour {{outputs fn=rate by=output_type}}}}"
+            legend: "{{gh_aw_safe_output_type}}"
+
+  - uid: gh-aw-slo-quality
+    title: "gh-aw / SLO Quality"
+    description: "Scan: which workflows violate the Quality SLOs (\"low failure rate and clean completions\"), and since when? Click a workflow to drill down."
+    tier: scan
+    tags: [slo, scan]
+    variables: [workflow, slo_window, gh_repo]
+    filters: [workflow]
+    window: $slo_window
+    panels:
+      - {viz: table, slis: [Q1, Q2, Q3]}
+      - {viz: timeseries, slis: [Q1]}
+      - {viz: timeseries, slis: [Q2]}
+      - {viz: timeseries, slis: [Q3]}
+      - title: Jobs per hour by result
+        viz: timeseries
+        slis: [Q1]
+        unit: short
+        stack: true
+        w: 12
+        h: 8
+        question: "Job outcome mix over time: shows how many jobs per hour ended as success, failure, timed_out, or cancelled. A growing failure or timed_out band indicates a quality problem."
+        targets:
+          - expr: "{{per_hour {{jobs fn=rate by=result}}}}"
+            legend: "{{cicd_pipeline_task_run_result}}"
+      - title: Agent failures by error type
+        viz: bargauge
+        slis: [Q1]
+        unit: short
+        w: 12
+        h: 8
+        question: "Agent failure breakdown by error type: what is causing agent invocations to fail? Only invocations that reported a non-empty error_type are counted."
+        targets:
+          - expr: "{{series agentDuration _count error_type!= by=error_type}}"
+            legend: "{{error_type}}"
+
+  - uid: gh-aw-slo-cost
+    title: "gh-aw / SLO Cost efficiency"
+    description: "Scan: which workflows violate the Cost efficiency SLOs (\"tokens per useful output and a reasonable burn rate\"), and since when? Click a workflow to drill down."
+    tier: scan
+    tags: [slo, scan]
+    variables: [workflow, slo_window, gh_repo, price_in, price_out, price_cache_read, price_cache_write]
+    filters: [workflow]
+    window: $slo_window
+    panels:
+      - {viz: table, slis: [C1, C2, C3]}
+      - {viz: timeseries, slis: [C1]}
+      - {viz: timeseries, slis: [C2]}
+      - {viz: timeseries, slis: [C3]}
+      - {viz: timeseries, slis: [C4]}
+      - title: Tokens per hour by type
+        viz: timeseries
+        slis: [C2]
+        unit: "{token}"
+        stack: true
+        w: 12
+        h: 8
+        question: "Token consumption per hour broken down by type (input, cache read, cache write, output). Non-cache input = input minus cache reads: the tokens that cost full price. Cache writes are a separate series."
+        targets:
+          - expr: "{{per_hour {{non_cache_input fn=rate}}}}"
+            legend: input (non-cache)
+          - expr: "{{per_hour {{tokens type=cache_read fn=rate by=none}}}}"
+            legend: cache read
+          - expr: "{{per_hour {{tokens type=cache_write fn=rate by=none}}}}"
+            legend: cache write
+          - expr: "{{per_hour {{tokens type=output fn=rate by=none}}}}"
+            legend: output
+      - title: Estimated cost per hour (optional)
+        viz: timeseries
+        slis: [C2]
+        unit: currencyUSD
+        w: 12
+        h: 8
+        question: "Estimated dollar cost per hour: token counts multiplied by the price variables (USD per 1M tokens, default 0, set them to see real cost). Informational, not an SLO."
+        targets:
+          - expr: "{{cost fn=rate}}"
+            legend: cost / hour
+
+  # ------------------------------------------------------------------ commit
+  - uid: gh-aw-workflow-drilldown
+    title: "gh-aw / Workflow Drilldown"
+    description: "Commit: why is this workflow violating an SLO? Pick a workflow, job and model; links out to its GitHub Actions run list for run-level root cause."
+    tier: commit
+    tags: [slo, commit]
+    variables: [workflow, job, model, result, gh_repo, price_in, price_out, price_cache_read, price_cache_write]
+    filters: [workflow, job]
+    window: $__range
+    panels:
+      - title: Jobs completed
+        viz: stat
+        unit: short
+        w: 6
+        h: 5
+        filters: [workflow, job, result]
+        link: actions
+        question: How many jobs of this workflow finished in the selected range?
+        targets:
+          - expr: "{{jobs by=workflow}}"
+      - title: Job failure rate
+        viz: stat
+        unit: percentunit
+        w: 6
+        h: 5
+        thresholds: [[0.05, orange], [0.1, red]]
+        question: "What share of this workflow's jobs ended in failure, timeout or cancellation? No data (not 0%) when nothing ran."
+        targets:
+          - expr: "{{ratio {{series jobErrors}} {{jobs}}}}"
+      - title: p95 job duration
+        viz: stat
+        unit: s
+        w: 6
+        h: 5
+        filters: [workflow, job, result]
+        question: How long do the slowest 5% of jobs take? Default buckets are coarse above 1 hour.
+        targets:
+          - expr: "{{quantile 0.95}}"
+      - title: Turns p50 / p95
+        viz: stat
+        unit: "{turn}"
+        w: 6
+        h: 5
+        text_mode: value_and_name
+        question: How many agent turns does a typical and a slow run take? Default buckets are coarse above 30 turns (see METRICS-PROPOSAL.md).
+        targets:
+          - expr: "{{quantile 0.5 metric=agentTurns}}"
+            legend: p50
+          - expr: "{{quantile 0.95 metric=agentTurns}}"
+            legend: p95
+      - title: Job duration p50 / p95 by result
+        viz: timeseries
+        unit: s
+        w: 12
+        h: 8
+        filters: [workflow, job, result]
+        question: Is job duration drifting up, and do failures take longer than successes?
+        targets:
+          - expr: "{{quantile 0.5 fn=rate by=result}}"
+            legend: "p50 {{cicd_pipeline_task_run_result}}"
+          - expr: "{{quantile 0.95 fn=rate by=result}}"
+            legend: "p95 {{cicd_pipeline_task_run_result}}"
+      - title: Jobs per hour by result
+        viz: timeseries
+        unit: short
+        stack: true
+        w: 12
+        h: 8
+        filters: [workflow, job, result]
+        question: When did failures, timeouts and cancellations happen?
+        targets:
+          - expr: "{{per_hour {{jobs fn=rate by=result}}}}"
+            legend: "{{cicd_pipeline_task_run_result}}"
+      - title: Errors by job
+        viz: bargauge
+        unit: short
+        w: 8
+        h: 8
+        question: Which job of this workflow (agent, detection, safe_outputs, ...) produces the errors?
+        targets:
+          - expr: "{{series jobErrors by=job}}"
+            legend: "{{gh_aw_job_name}}"
+      - title: Agent failures by error type
+        viz: bargauge
+        unit: short
+        w: 8
+        h: 8
+        filters: [workflow, job, model]
+        question: Why do agent invocations fail? Only invocations with a non-empty error_type are counted.
+        targets:
+          - expr: "{{series agentDuration _count error_type!= by=error_type}}"
+            legend: "{{error_type}}"
+      - title: Agent failure ratio by model
+        viz: bargauge
+        unit: percentunit
+        min: 0
+        max: 1
+        w: 8
+        h: 8
+        filters: [workflow, job, model]
+        question: Which models see the most failed agent invocations?
+        targets:
+          - expr: "{{ratio {{series agentDuration _count error_type!= by=model}} {{series agentDuration _count by=model}}}}"
+            legend: "{{gen_ai_request_model}}"
+      - title: Tool calls per hour by status
+        viz: timeseries
+        unit: short
+        stack: true
+        w: 12
+        h: 8
+        question: "How many tool calls succeed (\"ok\") vs fail (\"error\")? Job-level aggregate: tool name is not a metric attribute."
+        targets:
+          - expr: "{{per_hour {{tool_calls fn=rate by=tool_status}}}}"
+            legend: "{{gh_aw_tool_status}}"
+      - title: Agent duration p50 / p95
+        viz: timeseries
+        unit: s
+        w: 12
+        h: 8
+        filters: [workflow, job, model]
+        question: Is agent invocation time drifting?
+        targets:
+          - expr: "{{quantile 0.5 metric=agentDuration fn=rate}}"
+            legend: p50
+          - expr: "{{quantile 0.95 metric=agentDuration fn=rate}}"
+            legend: p95
+      - title: Tokens by type
+        viz: timeseries
+        unit: "{token}"
+        stack: true
+        w: 14
+        h: 9
+        question: "Where do tokens go over time? Input already includes cache reads, so non-cache input = input - cache read; cache writes are a separate series."
+        targets:
+          - expr: "{{per_hour {{non_cache_input fn=rate}}}}"
+            legend: input (non-cache)
+          - expr: "{{per_hour {{tokens type=cache_read fn=rate by=none}}}}"
+            legend: cache read
+          - expr: "{{per_hour {{tokens type=cache_write fn=rate by=none}}}}"
+            legend: cache write
+          - expr: "{{per_hour {{tokens type=output fn=rate by=none}}}}"
+            legend: output
+      - title: Tokens by model
+        viz: piechart
+        unit: "{token}"
+        w: 10
+        h: 9
+        filters: [workflow, job, model]
+        question: Which models consume the tokens (input + output + cache writes)?
+        targets:
+          - expr: "{{total_tokens by=model}}"
+            legend: "{{gen_ai_request_model}}"
+      - title: Safe-output items by type
+        viz: timeseries
+        unit: short
+        stack: true
+        w: 12
+        h: 8
+        question: What kinds of output does this workflow produce?
+        targets:
+          - expr: "{{per_hour {{outputs fn=rate by=output_type}}}}"
+            legend: "{{gh_aw_safe_output_type}}"
+      - title: Estimated cost per hour
+        viz: timeseries
+        unit: currencyUSD
+        w: 12
+        h: 8
+        question: How does estimated spend evolve?
+        note: "Estimated: tokens x the price variables (USD per 1M tokens, default 0)."
+        targets:
+          - expr: "{{cost fn=rate}}"
+            legend: cost / hour
+    sections:
+      - title: "Tier B: not emitted yet"
+        collapsed: true
+        panels:
+          - title: Credits per hour
+            viz: timeseries
+            unit: "{credit}"
+            tier: B
+            w: 12
+            h: 6
+            question: How does credit consumption evolve? Lights up once gh-aw emits gh_aw.ai.credits.usage.
+            targets:
+              - expr: "{{per_hour {{series creditsUsage fn=rate by=none}}}}"
+                legend: credits / hour
+          - title: Credits per safe-output item
+            viz: stat
+            unit: "{credit}"
+            tier: B
+            w: 12
+            h: 6
+            question: How many credits does one safe-output item cost? Lights up once gh-aw emits gh_aw.ai.credits.usage.
+            targets:
+              - expr: "{{ratio {{series creditsUsage}} {{series outputItems}}}}"

@@ -130,7 +130,7 @@
       "id": 1,
       "type": "table",
       "title": "Responsiveness SLIs per workflow (worst first, click a workflow to drill down)",
-      "description": "Which workflows are violating the Responsiveness SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Jobs in window\" is the number of runs in the selected SLO window — low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: R1, R2.",
+      "description": "Which workflows are violating the Responsiveness SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Jobs in window\" is the number of runs in the selected SLO window: low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: R1, R2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -303,7 +303,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "R1 Agent job p95 duration vs SLO",
-      "description": "R1 Agent job p95 duration: p95 duration of agent jobs. SLO: SLO: ≤ 20 min (amber ≤ 25 min).. Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: R1, R2.",
+      "description": "R1 Agent job p95 duration: p95 duration of agent jobs. SLO: ≤ 20 min (amber ≤ 25 min). Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: R1, R2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -452,7 +452,7 @@
       "id": 3,
       "type": "heatmap",
       "title": "Agent job duration distribution",
-      "description": "Agent job duration heatmap: shows where job durations cluster across time. A growing dark band at the top means a slow tail is forming — jobs are taking longer. [Tier A]\nSLI: R1.",
+      "description": "Agent job duration heatmap: shows where job durations cluster across time. A growing dark band at the top means a slow tail is forming, jobs are taking longer. [Tier A]\nSLI: R1.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -470,7 +470,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "sum by (le) (increase(gh_aw_job_duration_seconds_bucket{gh_aw_job_name=\"agent\",gh_aw_workflow_name=~\"$workflow\"}[$__rate_interval]))",
+          "expr": "sum by (le) (increase(gh_aw_job_duration_seconds_bucket{gh_aw_workflow_name=~\"$workflow\",gh_aw_job_name=\"agent\"}[$__rate_interval]))",
           "legendFormat": "{{le}}",
           "instant": false,
           "range": true,
