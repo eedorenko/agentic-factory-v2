@@ -1,11 +1,11 @@
 # State
 
 issue: #598
-branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics (local cff7751c on top of origin 6003f2ab; pushed via push_to_pull_request_branch run 24)
+branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics (local f61c050f = merge of PR head ddf3aaf + refactor cff7751c; pushed run 25 via push_to_pull_request_branch)
 pr: #608 (title "[Executor #598] ..." so the push tool accepts it)
 phase: verification / maintainer-feedback refactor delivered
-checkpoint: Wait for @reviewer re-review of the YAML refactor head. If APPROVED review exists (get_reviews state), merge_pr(608) + @executor comment; then Run B (Testing -> Done). Human k3d live check of smoke test + panel rendering still pending. Next possible work: any gh-aw maintainer follow-up (Go CLI phase is separate, not ours yet).
-runs: 24
+checkpoint: Verify #608 head is f61c050f (run 24 push had gone to fallback PR #618 - ask to close it unmerged). Then wait for @reviewer re-review of the YAML refactor head. If APPROVED review exists (get_reviews state), merge_pr(608) + @executor comment; then Run B (Testing -> Done). Human k3d live check of smoke test + panel rendering still pending. Next possible work: any gh-aw maintainer follow-up (Go CLI phase is separate, not ours yet).
+runs: 25
 
 # Understanding
 
@@ -36,6 +36,7 @@ Remaining: re-review, human live check, merge flow.
 
 # Run log
 
+- Run 25: run-24 push had diverged -> fallback PR #618. Merged origin head (ddf3aaf) into cff7751c (kept refactor side), 171 tests + --check clean, pushed to #608 (fast-forward).
 - Run 24: YAML refactor + spec rewrite pushed (cff7751c); 171 tests, --check clean.
 - Run 23: reviewer COMMENTED at 6f5cfd3c; waiting on human live check.
 - Run 22: reapplied review fixes (6f5cfd3c), renamed PR, pushed.
