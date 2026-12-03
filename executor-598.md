@@ -4,8 +4,8 @@ issue: #598
 branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics (origin head 3d7c8a90 = fallback #618 merged, contains YAML refactor cff7751c)
 pr: #608 (title "[Executor #598] ..." so the push tool accepts it)
 phase: verification / spec v0.3.0 delivered
-checkpoint: Run 30. Reviewer's c6da8dca review fixed in commit b89211ad (pushed via safe-output): code reverted to 415a8c72 state (no schema-lite/checkSchema; owner said spec-only), spec 1.1 now says monitoring (metrics) in scope incl. all 3 tiers, troubleshooting = logs/traces out of scope, Azure ref cited. Schemas JSON kept, OBS-044 now 'Planned (Go validate test)', T-OBS-027 removed. 176 tests, --check clean. Waiting for @reviewer re-review, owner sign-off / k3d check; if APPROVED review exists then merge_pr(608).
-runs: 30
+checkpoint: Run 31. Owner (22:28/22:29) said spec v0.3.0 good, now implement: schemas shipped, loader validates against them (schema-lite.mjs restored from c6da8dca, tests restored), YAML generator already produces the output, old MJS defs already removed in cff7751c. Commit e1503dac pushed via safe-output (181 tests, --check clean). Waiting for @reviewer re-review / owner sign-off; if an APPROVED review exists then merge_pr(608).
+runs: 31
 
 # Understanding
 
@@ -20,7 +20,7 @@ runs: 30
 
 # Plan
 
-Run 29 (code part reverted in run 30; schemas now unenforced in prototype): schemas added (slis.schema.json, dashboards.schema.json; $id https://github.com/github/gh-aw/schemas/<name>.schema.json). Schema check runs LAST in parseSlis/parseDashboards so friendly errors win. tools/schema-lite.mjs is a draft-07 subset checker (no deps). Spec test needles: 'schemas validate the definition files'. Owner's gh-aw convention: schemas go:embed, Draft-07.
+Run 29 (code reverted in run 30, re-applied in run 31 on owner order; schemas enforced by loader again): schemas added (slis.schema.json, dashboards.schema.json; $id https://github.com/github/gh-aw/schemas/<name>.schema.json). Schema check runs LAST in parseSlis/parseDashboards so friendly errors win. tools/schema-lite.mjs is a draft-07 subset checker (no deps). Spec test needles: 'schemas validate the definition files'. Owner's gh-aw convention: schemas go:embed, Draft-07.
 
 Done run 24: YAML refactor, templates, spec rewrite, tests, regenerated output (semantically identical queries; changed: C2 suffix/decimals fix, matcher order/commas, ratio shape in drilldown, ASCII punctuation in descriptions), README fixes.
 Remaining: re-review, human live check, merge flow.
@@ -38,6 +38,7 @@ Remaining: re-review, human live check, merge flow.
 
 # Run log
 
+- Run 31: owner ordered implementation of spec; re-applied schema enforcement (e1503dac), spec OBS-044 -> T-OBS-027 again; MJS defs already gone.
 - Run 30: reverted code from c6da8dca, applied owner correction (monitoring only), b89211ad.
 - Run 29: owner's 3 spec changes (framing, dashboards command scope, JSON Schemas) pushed; 181 tests; PR body updated.
 - Run 28: trigger #620 merged; verified head 25dc628b (173 tests, --check clean, spec has section 8); asked @reviewer to re-review.
