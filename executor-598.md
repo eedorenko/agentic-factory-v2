@@ -36,6 +36,7 @@ Remaining: re-review, human live check, merge flow.
 
 # Run log
 
+- Run 26: reviewer findings fixed (ratio_strict for Tier B credits; PR body rewritten); commit b17fc4a9; 173 tests.
 - Run 25 (PR #618 merged trigger): confirmed #618 was a fallback merged into #608 branch, not main; verified tests; no APPROVED review yet; status comment posted.
 - Run 24: YAML refactor + spec rewrite pushed (cff7751c); 171 tests, --check clean.
 - Run 23: reviewer COMMENTED at 6f5cfd3c; waiting on human live check.
