@@ -32,7 +32,10 @@ schema may change in any release without notice.`,
 		Example: `  ` + string(constants.CLIExtensionPrefix) + ` observability dashboards generate
   ` + string(constants.CLIExtensionPrefix) + ` observability dashboards validate`,
 		Annotations: map[string]string{experimentalNoticeAnnotation: "true"},
-		RunE:        groupRunE,
+		// Accept any args so groupRunE reports unknown subcommands (exit 2) whether or not the group has a parent;
+		// without it a standalone root group would fail with Cobra's own error (exit 1).
+		Args: cobra.ArbitraryArgs,
+		RunE: groupRunE,
 	}
 	// Cobra answers --help without running RunE, so the notice is printed by the help function,
 	// which the subcommands inherit (OBS-032).
@@ -56,6 +59,7 @@ GitHub authentication. Only import needs network access.
 Every command accepts --definitions <dir> (default: the embedded definition set).
 Exit codes: 0 success, 1 validation, generation or import failure, 2 usage error.`,
 		Annotations: map[string]string{experimentalNoticeAnnotation: "true"},
+		Args:        cobra.ArbitraryArgs,
 		RunE:        groupRunE,
 	}
 	cmd.SetFlagErrorFunc(observabilityFlagError)

@@ -79,7 +79,7 @@ func TestCommandDashboardsProvidesExactlyGenerateValidateAndImport(t *testing.T)
 
 	for _, verb := range []string{"generate", "validate", "import"} {
 		code, _, _ := runObservability(t, verb)
-		assert.NotEqual(t, 0, code, "unscoped %s is an error", verb)
+		assert.Equal(t, 2, code, "unscoped %s is a usage error", verb)
 	}
 	code, _, _ := runObservability(t, "dashboards", "publish")
 	assert.Equal(t, 2, code)
