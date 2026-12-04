@@ -2,15 +2,16 @@
 
 issue: #598
 branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics
-pr: #608 (head 7dbe6638: owner applied Go port bundle #627 on top of c6f5987a)
-phase: implementation; Go port on branch but UNCOMPILED; awaiting owner go build/test output + k3d check + reviewer re-review of Go
-checkpoint: WAIT for owner to paste `cd contrib/gh-aw && go build ./... && go test ./pkg/cli/observability/ ./pkg/cli/ -run 'Observability|Command'` output; then fix compile/test errors on the branch (needs repo=eedorenko/agentic-factory-v2 for push_to_pull_request_branch; package.json is protected).
-runs: 50
+pr: #608 (head 0515274c: owner fixed 3 Go test assertions)
+phase: verification; owner reports go build clean + observability tests pass (Go 1.24.4); awaiting k3d import --verify + owner sign-off
+checkpoint: WAIT for owner k3d `import --verify` result + sign-off; then reviewer APPROVE (complex label) -> merge_pr flow. No code work pending.
+runs: 51
 
 # Understanding
 
 - Go port in contrib/gh-aw/pkg/cli/observability/ (commands, dashboards, definitions, grafana_client, render, schema, templates, value, yaml + tests) and pkg/cli/observability_command.go; registered in cmd/gh-aw/main.go (obsCmd, group analysis). Definitions/schemas embedded via observability/grafana/embed.go. Node prototype deleted; smoke-test.mjs standalone; package.json test = src only (76 pass).
 - Deps used: gopkg.in/yaml.v3, santhosh-tekuri/jsonschema/v6, testify, pkg/logger, pkg/constants (all exist in go.mod / repo). gofmt -l clean (run 45).
+- Owner local: build clean, tests pass; 4 unrelated pre-existing pkg/cli failures.
 - Runner: Go 1.26.11, repo needs 1.27.4; toolchain download and module proxy blocked by firewall; do not bypass.
 - Reviewer last reviewed c6f5987a (0 Crit/High/Med). Not approving: complex label, k3d live check + owner sign-off pending.
 
@@ -25,6 +26,7 @@ runs: 50
 
 # Run log
 
+- Run 51 (23:45): owner pasted go build/test OK (0515274c). Rewrote PR body (verification status). Dormant, waiting k3d + sign-off.
 - Run 50 (22:30): issue_comment from reviewer acknowledging PR-body gate note (0 open findings). No code change. Dormant.
 - Run 49 (22:17): issue_comment from reviewer (80d533de, 1 Low: no Go CI). Appended PR-body note that owner local go test + k3d is the gate. Dormant.
 - Run 48 (22:10): pull_request_review trigger; reviewer COMMENTED on 80d533de with 0 findings. No code change. Dormant; waiting on owner Go build/test + k3d + sign-off.
