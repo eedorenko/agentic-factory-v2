@@ -367,7 +367,7 @@ func TestDashboardRejectsUnknownSLIVizLinkFieldAndVariable(t *testing.T) {
 		"link":             {dashDoc("{viz: stat, slis: [A2], link: nowhere}", ""), "unknown link"},
 		"field":            {dashDoc("{viz: table, slis: [A2], colour: red}", ""), "colour"},
 		"filter":           {dashDoc("{viz: table, slis: [A2], filters: [engine]}", ""), "not a variable"},
-		"variable":         {strings.Replace(dashDoc("{viz: table, slis: [A2]}", ""), "[workflow, slo_window]", "[workflow, bogus]", 1), "bogus"},
+		"variable":         {strings.Replace(dashDoc("{viz: table, slis: [A2]}", ""), "[workflow, slo_window]", "[workflow, bogus]", 1), "must be one of"},
 		"missing question": {dashDoc("{viz: heatmap, title: h, targets: [{expr: \"{{jobs}}\"}]}", ""), "missing question"},
 		"missing title":    {dashDoc("{viz: heatmap, question: q, targets: [{expr: \"{{jobs}}\"}]}", ""), "missing title"},
 	}
@@ -386,7 +386,7 @@ func TestDashboardAPanelNeedsTargetsOrSLIs(t *testing.T) {
 
 	_, err := loadDashboards(dashDoc("{viz: table}", ""))
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "viz")
+	assert.Contains(t, err.Error(), "targets")
 }
 
 func TestDashboardEveryFactorMustHaveItsScanDashboard(t *testing.T) {
