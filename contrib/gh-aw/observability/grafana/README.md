@@ -55,7 +55,7 @@ GRAFANA_TOKEN=... gh aw observability dashboards import --url <url> --datasource
 ```
 
 Exit codes: 0 success, 1 validation, generation or import failure, 2 usage error. Every run prints an
-`Experimental:` notice on stderr. `--output` defaults to the `observability/grafana` directory that contains the tool, whatever the working directory. The Grafana token is read from
+`Experimental:` notice on stderr. `--output` defaults to `./observability/grafana`, resolved against the working directory (run from `contrib/gh-aw/` to update the committed files). The Grafana token is read from
 `GRAFANA_TOKEN` only; `--url` and `--datasource-uid` default to `GRAFANA_URL` and `PROM_DS_UID`.
 
 ## Prerequisites

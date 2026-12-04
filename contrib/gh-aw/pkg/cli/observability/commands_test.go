@@ -256,6 +256,16 @@ func TestGenerateOutputEqualsTheCommittedGoldenFilesAndCheckAgrees(t *testing.T)
 	assert.Equal(t, ExitOK, check.code, check.err)
 }
 
+func TestGenerateDefaultOutputIsResolvedAgainstTheWorkingDirectory(t *testing.T) {
+	t.Parallel()
+
+	c, _, errBuf := testIO(t, nil)
+	code, err := Generate(c, GenerateOptions{})
+	require.NoError(t, err)
+	require.Equal(t, ExitOK, code, errBuf.String())
+	assert.FileExists(t, filepath.Join(c.Env.Cwd, "observability", "grafana", "alerts", "alerts.rules.yml"))
+}
+
 // goldenSubset is a directory holding only the generated part of the golden tree.
 func goldenSubset(t *testing.T) string {
 	t.Helper()
