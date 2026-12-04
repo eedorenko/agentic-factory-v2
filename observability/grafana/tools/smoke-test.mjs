@@ -3,7 +3,10 @@
 // It is a thin wrapper over the same code as `dashboards import --verify` (grafana.mjs).
 //
 //   GRAFANA_URL=https://<host> GRAFANA_TOKEN=<service-account-token> PROM_DS_UID=<uid> \
-//     node observability/grafana/tools/smoke-test.mjs [--no-import] [--folder "gh-aw (test)"]
+//     node observability/grafana/tools/smoke-test.mjs [--no-import] [--folder "gh-aw (test)"] [--allow-insecure-http]
+//
+// Plain http is accepted only for loopback hosts unless --allow-insecure-http is passed, so the
+// token never crosses a cleartext link to a remote host by default.
 //
 // Exit code is non-zero when any query returns an ERROR. NO DATA is reported but is not an
 // error (Tier B panels are expected to have none). Zero dependencies; Node 18+.
@@ -27,7 +30,7 @@ if (!GRAFANA_URL || !GRAFANA_TOKEN || !PROM_DS_UID) {
 }
 
 try {
-  const client = createClient({ baseUrl: checkBaseUrl(GRAFANA_URL, { allowInsecureHttp: true }), token: GRAFANA_TOKEN });
+  const client = createClient({ baseUrl: checkBaseUrl(GRAFANA_URL, { allowInsecureHttp: args.includes('--allow-insecure-http') }), token: GRAFANA_TOKEN });
   const dashboards = readdirSync(DASH_DIR).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(readFileSync(join(DASH_DIR, f), 'utf8')));
 
   if (doImport) {

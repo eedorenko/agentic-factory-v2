@@ -155,7 +155,7 @@ GRAFANA_TOKEN=<service-account-token> \
 `--verify` runs every panel and variable query through `/api/ds/query` and prints `OK`, `NO DATA` or `ERROR` per
 query (Tier B `NO DATA` is expected) and checks which expected metric names exist in Prometheus. It exits 1 on any
 `ERROR`. `--dry-run` lists what would be imported without any network request. The older
-`GRAFANA_URL=... GRAFANA_TOKEN=... PROM_DS_UID=... node observability/grafana/tools/smoke-test.mjs [--no-import] [--folder "name"]`
+`GRAFANA_URL=... GRAFANA_TOKEN=... PROM_DS_UID=... node observability/grafana/tools/smoke-test.mjs [--no-import] [--folder "name"] [--allow-insecure-http]`
 runs the same code and defaults to the "gh-aw (test)" folder.
 
 To exercise the panels without real telemetry, run `tools/seed-metrics.mjs` and add a Prometheus

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -365,4 +366,13 @@ test('cli: import --verify exits 1 on a query ERROR, does not treat NO DATA as a
     assert.deepEqual(writes, []);
   } finally { await grafana.close(); }
   assert.equal((await cli(['dashboards', 'import', '--dry-run', '--verify'])).code, 2);
+});
+
+test('smoke-test: refuses plain http to a non-loopback host unless --allow-insecure-http is passed', () => {
+  const script = new URL('./smoke-test.mjs', import.meta.url).pathname;
+  const env = { PATH: process.env.PATH, GRAFANA_URL: 'http://grafana.example.invalid', GRAFANA_TOKEN: 'secret-token', PROM_DS_UID: 'p' };
+  const r = spawnSync(process.execPath, [script, '--no-import'], { env, encoding: 'utf8', timeout: 10000 });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /refusing plain http to grafana\.example\.invalid/);
+  assert.ok(!r.stderr.includes('secret-token') && !r.stdout.includes('secret-token'));
 });
