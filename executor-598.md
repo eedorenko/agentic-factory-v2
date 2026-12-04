@@ -2,35 +2,29 @@
 
 issue: #598
 branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics
-pr: #608 (title "[Executor #598] ..." so the push tool accepts it)
-phase: implementation done, awaiting human compile + k3d check + sign-off
-checkpoint: WAITING for owner to run `go build ./... && go test ./pkg/cli/observability/ ./pkg/cli/ -run 'Observability|Command' ` in contrib/gh-aw and paste failures; then fix. If the owner reports compile errors, fix them first (most likely spots: pkg/cli/observability/yaml.go (yaml.v3 Node API), schema.go (santhosh-tekuri v6 ValidationError causes/Error() text), pkg/cli/observability_command.go (cobra help/flag-error wiring), linters like testifylint/perfsprint). Pushed commit b972a76b via safe-output (run 39).
-runs: 39
+pr: #608 (head was 510d8efd; run 40 pushed 236dde4f on top)
+phase: implementation; awaiting reviewer re-review + owner decision on Go port (#625) + k3d check
+checkpoint: WAIT. Go port commit b972a76b was NEVER pushed (blocked by protected package.json -> fallback issue #627, patch in run 47395258181 artifact "agent"). Owner chose (b) earlier: delete Node prototype, Go uncompiled. Reviewer asked (19:24) not to run Go build against #608 and to push Go port with package.json excluded or keep it on the fallback. Next: if owner says apply the Go port, ask owner to apply #627 bundle (protected file) OR re-do the Go port without touching package.json (package.json test glob would then still reference deleted MJS tests -> must be handled by owner). Executor lock recompile still pending (see below).
+runs: 40
 
 # Understanding
 
-- Owner chose option (b) at 18:12 (run 39): delete Node prototype now, Go uncompiled, verify later.
-- Delivered (all under contrib/gh-aw): pkg/cli/observability/{value,templates,yaml,definitions,schema,dashboards,render,grafana_client,commands}.go + tests {definitions,generate,commands,spec}_test.go; observability/grafana/embed.go (go:embed definitions+schemas, imported as github.com/github/gh-aw/observability/grafana); pkg/cli/observability_command.go (+_test.go, tests need real cobra); cmd/gh-aw/main.go registers cli.NewObservabilityCommand() as obsCmd in group "analysis". Deleted all MJS except seed-metrics.mjs and smoke-test.mjs (rewritten standalone, zero deps). package.json test glob is now src only. Spec 8.6/10/change log/abstract and READMEs updated.
-- Verification harness (NOT committed): /tmp/gh-aw/agent/chk with stub replaces (yaml via PyYAML, jsonschema via python-jsonschema, minimal testify, no cobra). Result: all library tests pass EXCEPT TestParseYAMLRejectsUnsafeInput (harness yaml shim cannot reject anchors/tags/dups; real yaml.v3 path unverified). Generate() output is byte-identical to committed golden (7 dashboards + alerts). Unverified against real libs: yaml.go, schema.go, observability_command.go, observability_command_test.go.
-- Spec test matrix titles were rewritten to Go test names (spec_test.go normalises CamelCase vs spec text).
-- push_to_pull_request_branch needs repo=eedorenko/agentic-factory-v2 and PR title starting "[Executor".
-- Runner: Go 1.26.11 only; go.mod needs 1.27.4; proxy TLS blocked. Do not bypass.
-
-# Plan
-
-1. done relocation, Go port, tests, cleanup. 2. Owner: compile + go test + k3d smoke (node contrib/gh-aw/observability/grafana/tools/smoke-test.mjs or `gh aw observability dashboards import --verify`) + sign-off. 3. Merge only with a real APPROVED review or explicit owner "approved, merge" (merge_pr, then verify next run).
+- Prototype lives in contrib/gh-aw/observability/grafana/ (Node tools, YAML definitions, schemas, golden dashboards) and contrib/gh-aw/specs/grafana-dashboards-spec.md. npm test (incl. contrib glob) 205 pass at 236dde4f.
+- Run 40 fixed: cli.mjs DEFAULT_OUTPUT now resolve(DEFINITIONS_DIR,'..') + test; README path notes; spec B.1 P4 (owner request: gh_aw.job.duration lacks gh-aw.job.name in real data) added.
+- Reviewer Medium #2: executor.lock.yml/reviewer.lock.yml not recompiled after 8cab316 (comment-memory). `gh aw compile executor reviewer --action-mode release` works locally (v1.2.2) but changes lock files by ~700 lines and adds an actions-lock.json entry (setup@v1.2.2 sha, differs from pinned 7abff6a); .github is protected-ish and out of scope here. Reverted. Recommend splitting workflow change out of #608 or owner runs compile with the repo's pinned version.
+- Runner: Go 1.26.11, repo needs 1.27.4; do not bypass.
+- push_to_pull_request_branch needs repo=eedorenko/agentic-factory-v2.
 
 # Decisions
 
-- Embedding lives in observability/grafana/embed.go so definitions/schemas are not duplicated (spec 8.6 updated).
-- obj ordered JSON + jsNumber to keep goldens byte-identical to the old JS output.
+- Did not commit recompiled lock files (version drift risk, unrelated workflow change); flagged to reviewer/owner.
 
 # Failed approaches
 
-- go build in contrib/gh-aw: toolchain 1.27.4 download blocked (TLS). Do not retry.
+- go build in contrib/gh-aw: toolchain download blocked.
 
 # Run log
 
-- Run 39: Go port + tests + MJS deletion + docs; pushed b972a76b.
-- Run 38: relocation pushed; asked owner about Go toolchain.
-- Run 37: dormant status after reviewer clarification.
+- Run 40: fixed reviewer Medium#1 + Low, added P4; flagged Go port not on branch and lock-file question.
+- Run 39: Go port written but push blocked (protected package.json).
+- Run 38: relocation pushed.
