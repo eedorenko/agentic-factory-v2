@@ -34,7 +34,7 @@ Remaining: re-review of ada699ee, human live check, merge flow. Go rewrite for g
 
 # Run log
 
-- Run 36: reviewer re-reviewed 6d9a8fc (0 findings, COMMENT). No code change; waiting on owner (k3d check, close fallbacks #619/#621-#624, sign-off).
+- Run 36: no code change; reviewer 0 findings at 6d9a8fca, waiting on human k3d check + sign-off; no APPROVED review.
 - Run 35: smoke-test http guard fix (22d66e96), PR body refreshed (204 tests).
 - Run 34: removed common.mjs, built cli.mjs + grafana.mjs + cli.test.js, spec section 10 updated, docs updated, 203 tests; pushed ada699ee.
 - Run 33: reworded dashboards.yaml:310; reviewer 0 findings at 589a5812.
