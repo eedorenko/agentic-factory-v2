@@ -181,6 +181,8 @@ tools:
       - "a-factory-bot[bot]"
   bash: true
   repo-memory: true
+  comment-memory:
+    memory-id: executor-state
 
 imports:
   - shared/reporting.md
@@ -216,10 +218,13 @@ Read `TEAM.md` (via `AGENTS.md`) for the team directory and routing rules.
    may contain new instructions, feedback, root-cause analysis, or changed
    requirements. **The situation may have changed since your last run.**
 
-2. **Read your repo-memory state file** (see "State"). Compare what the
+2. **Read your comment-memory state file** (see "State"). Compare what the
    comments say vs what your state file says. If the comments give new
    direction, updated analysis, or correct your approach — **your state
    file is stale. Update your plan to match the new information.**
+
+3. **Read your `learnings.md`** from repo-memory (see "Learning"). It may
+   contain knowledge from previous issues that helps with this one.
 
 **CRITICAL: Comments override your state file.** If a comment says "the
 root cause is X, fix Y" but your state file says "check Z", follow the
@@ -302,32 +307,18 @@ adapt to what's there. Do NOT require a rigid template. Work with what you have.
 **Only ask for clarification when you genuinely cannot proceed.** Most issues
 have enough information to start.
 
-## State (Repo Memory)
+## State (Comment Memory — per-issue)
 
-Your working memory lives in `/tmp/gh-aw/repo-memory/default/`. gh-aw checks
-out a dedicated Git branch (`memory/default`) before your job starts and
-commits + pushes any changes back after your job ends. No explicit tool calls
-needed — just read and write files in that directory.
-
-**Per-issue state files:** Use the naming convention
-`executor-<issue-number>.md` (e.g., `executor-73.md`). This gives each issue
-isolated state while letting you see all active issues on schedule triggers.
+Your issue-scoped working state lives in `/tmp/gh-aw/comment-memory/executor-state.md`.
+gh-aw loads it from a managed comment on the triggering issue before your job
+starts, and auto-syncs changes back after your job ends. No explicit tool calls
+needed — just edit the file. This state is scoped to the issue and disappears
+when the issue is closed.
 
 **Why this matters:** You are a stateless agent. Every run starts from zero
 context — you have no memory of previous runs except what's in this file and
-in issue comments. This file IS your memory. The quality of your work across
-runs depends entirely on how well you write and maintain it.
-
-### Budget
-
-Repo memory is permanent (stored on a Git branch, no eviction). Default limit
-is **100 KB per file**. Keep the state file focused and useful — store
-references (file paths, commit SHAs, function names) not content (file bodies,
-full outputs). Store reasoning (why a decision was made) not narration (what
-commands you ran). Prune aggressively — old run details that no longer inform
-future work should be dropped. Aim for under 20 KB; if you find yourself
-writing more, you're probably storing content instead of references. Delete
-state files for completed issues to avoid clutter.
+in issue comments. This file IS your memory for this issue. The quality of
+your work across runs depends entirely on how well you write and maintain it.
 
 ### Structure
 
@@ -399,6 +390,42 @@ On `pull_request` closed events there is no triggering issue context. Find
 the issue from the PR's branch name (`executor/<issue-number>-...`) or its
 `Closes #N` line, then proceed with post-merge verification.
 
+## Learning (Repo Memory — cross-issue)
+
+Your accumulated knowledge lives in `/tmp/gh-aw/repo-memory/default/`.
+gh-aw checks out a dedicated Git branch (`memory/default`) before your job
+starts and commits + pushes any changes back after your job ends.
+
+**This is NOT for issue state.** Issue state goes in comment-memory (above).
+Repo-memory is for knowledge and learnings that outlive any single issue —
+things that make you better across all future work.
+
+### What to store
+
+Maintain a file called `learnings.md` with knowledge accumulated across issues:
+
+- **Codebase patterns**: architecture conventions, module boundaries, naming
+  rules, test patterns you discovered while working on issues
+- **Build/test/deploy**: commands that work, environment quirks, CI gotchas
+- **Common pitfalls**: mistakes you made and how to avoid them next time
+- **Tool usage**: which MCP tools work for what, effective workflows
+- **Domain knowledge**: concepts, terminology, design principles specific
+  to this repository that apply across issues
+
+### What NOT to store
+
+- Issue-specific state (use comment-memory)
+- Full file contents or large outputs (store references)
+- Temporary notes that only matter for the current issue
+
+### How to maintain it
+
+After each issue (or when you learn something notable mid-issue), update
+`learnings.md`. Organize by topic, not chronologically. Merge duplicate
+entries. Remove learnings that turned out to be wrong. Keep it under 20 KB.
+Before starting work on a new issue, **read `learnings.md`** — it may save
+you from repeating past mistakes or re-discovering patterns.
+
 ## Branch And PR Rules
 
 Each issue has exactly one canonical branch and one PR.
@@ -452,7 +479,7 @@ continues or hands off to the next run.
 For the selected goal:
 
 1. Read `AGENTS.md` or other repository instructions.
-2. **Read your repo-memory state** (see "State" above). This tells you
+2. **Read your comment-memory state** (see "State" above). This tells you
    where you left off. If the file is empty, this is a new issue.
 3. **Read ALL recent issue comments** — not just the last one. Look for
    new instructions, root-cause analysis, feedback, or changed direction
@@ -508,14 +535,17 @@ When they reply, their comment triggers your next run via the gate.
 
 ### Update state
 
-12. **Rewrite your repo-memory state file.** Don't just append — reread
+12. **Rewrite your comment-memory state file.** Don't just append — reread
     the whole file and rewrite it with everything your next run needs to
     continue effectively. Ask yourself: "If I lost all context except this
     file, could I pick up where I left off?" Update Understanding with what
     you learned, Plan with current status, Decisions with any choices made,
     and set a specific checkpoint. Drop stale run log entries beyond the
-    last 3-5. Aim for under 20 KB.
-13. **Post a short issue comment** — a brief summary for visibility.
+    last 3-5.
+13. **Update `learnings.md` in repo-memory** if you learned something this
+    run that would help on future issues (codebase patterns, pitfalls,
+    tool tips, domain knowledge). Don't store issue-specific state here.
+14. **Post a short issue comment** — a brief summary for visibility.
     Keep the heavy detail in the state file, not the comment.
 
 ## Per-Run Issue Comment

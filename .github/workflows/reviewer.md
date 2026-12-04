@@ -74,6 +74,7 @@ tools:
       - "a-factory-bot[bot]"
   comment-memory:
     memory-id: reviewer-state
+  repo-memory: true
 
 skills:
   - skill: microsoft/hve-core/.github/skills/coding-standards/code-review@4e84aee97eb0019afcb19bceb63347e096803ed5
@@ -145,6 +146,40 @@ On subsequent runs, update `checkpoint`, `copilot_reviewed`, `verdict`,
 
 Note: on workflow_run triggers there may be no triggering PR, so
 comment-memory won't be available. Use PR comments to reconstruct context.
+
+## Learning (Repo Memory — cross-PR)
+
+Your accumulated knowledge lives in `/tmp/gh-aw/repo-memory/default/`.
+gh-aw checks out a dedicated Git branch before your job starts and commits
+changes back after your job ends.
+
+**This is NOT for PR state.** PR state goes in comment-memory (above).
+Repo-memory is for knowledge and learnings that outlive any single PR —
+things that make you a better reviewer across all future work.
+
+### What to store
+
+Maintain a file called `review-learnings.md` with knowledge accumulated
+across reviews:
+
+- **Codebase conventions**: naming patterns, file organization, test
+  structure, error handling patterns specific to this repository
+- **Common issues found**: recurring code quality problems, security
+  patterns to watch for, typical executor mistakes
+- **False positives**: things that look wrong but are intentional design
+  choices in this codebase — avoids flagging the same non-issue repeatedly
+- **Review heuristics**: what to focus on for different types of changes
+  (e.g., "YAML definition changes → check that generated output matches")
+- **Domain knowledge**: concepts and architecture relevant to reviewing
+  changes in this repository
+
+### How to maintain it
+
+After each review (or when you learn something notable), update
+`review-learnings.md`. Organize by topic, not chronologically. Remove
+learnings that turned out to be wrong. Keep it under 20 KB.
+Before starting a review, **read `review-learnings.md`** — it helps you
+review faster and catch issues you've seen before.
 
 ## Determine What To Do
 
@@ -347,8 +382,14 @@ Use this as the body of your `submit-pull-request_review`:
 
 ## Update State
 
-At the end of every run, update your comment-memory state file —
-checkpoint, verdict, copilot_reviewed, run log. gh-aw auto-syncs it.
+At the end of every run:
+
+1. **Update your comment-memory state file** — checkpoint, verdict,
+   copilot_reviewed, run log. gh-aw auto-syncs it.
+2. **Update `review-learnings.md` in repo-memory** if you learned something
+   this review that would help on future reviews (codebase conventions,
+   common issues, false positives, domain knowledge). Don't store PR-specific
+   state here.
 
 ## Rules
 
