@@ -347,7 +347,7 @@ test('metrics map covers every metric declared by definitions', () => {
 });
 
 test('token-type filters match the values gh-aw emits (otlp_metrics.cjs)', () => {
-  const emitter = readFileSync(new URL('../../../contrib/gh-aw/actions/setup/js/otlp_metrics.cjs', import.meta.url), 'utf8');
+  const emitter = readFileSync(new URL('../../../actions/setup/js/otlp_metrics.cjs', import.meta.url), 'utf8');
   const emitted = new Set([...emitter.matchAll(/\{ type: "([a-z_]+)", alias: "gh_aw\.tokens\./g)].map((m) => m[1]));
   assert.ok(emitted.size === 4);
   const used = Object.values(METRICS).map((m) => m.filter?.match(/gen_ai_token_type="([^"]+)"/)?.[1]).filter(Boolean);
