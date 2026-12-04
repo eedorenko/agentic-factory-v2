@@ -2,9 +2,9 @@
 
 issue: #608 (PR; branch executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics; linked issue #598)
 pr: 608
-phase: verification (awaiting re-review of spec v0.2.0 merge)
-checkpoint: Run 8 (head c6f5987a): no code change; PR body already fresh (205/205, contrib/gh-aw paths) so reviewer's last Low is resolved; npm test 205/205, --check clean. Await human k3d check + APPROVED review; merge only on APPROVED. (Run 7 reworded Commit row (spec sec 6.1 + README) to monitoring framing (commit 145d8a4d, pushed via safe-output); dashboards.yaml:225 description left as-is (needs regenerate; owner decides if in this PR). Await @reviewer APPROVE + human k3d check; merge only on APPROVED. (Run 6 added ratio_strict row to spec 5.2 (commit 415a8c72, pushed via safe-output); await @reviewer re-review/APPROVE + human k3d check. (Earlier: run 5 merged fallback #620 (spec v0.2.0, 7b70f965) into the branch as 25dc628b, renumbered Tier B no-zero-fill rule from OBS-032 to OBS-043 (CLI uses OBS-032..042), pushed via safe-output, refreshed PR body. Next: confirm head contains 25dc628b; await @reviewer APPROVE + human k3d check; merge only on APPROVED review. Fallbacks #618/#619/#620 cannot be closed by me (no close tool); asked eedorenko.)
-runs: 8
+phase: verification (Go port; awaiting owner go test + k3d check + APPROVED review)
+checkpoint: Run 9 (head 80d533de): no code change. Reviewer's only Low (no CI runs go test) is covered by the PR body "Verification gate" paragraph (owner's local go build/test + k3d import --verify is the gate). Root npm test 76/76. Next: if owner pastes go test failures, fix them on the branch; once an APPROVED review exists, merge_pr then post-merge validation. Do not add .github workflows without owner request. Fallback PRs #618-#624 are for the owner to close (no close tool).
+runs: 9
 
 # Understanding
 
@@ -16,6 +16,7 @@ runs: 8
 
 # Run log
 
+- Run 9: status check on 80d533de; reviewer Low already addressed in PR body; no change.
 - Run 8: status check on c6f5987a; body already fixed; no change.
 - Run 7: fixed reviewer MEDIUM on 9a21c9f (Commit row wording); 176 tests, --check clean.
 - Run 6: fixed reviewer MEDIUM (ratio_strict missing from spec 5.2 table); 173 tests, --check clean.
