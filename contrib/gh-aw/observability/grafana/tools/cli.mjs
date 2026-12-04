@@ -18,7 +18,8 @@ import {
   GrafanaError, checkBaseUrl, createClient, ensureFolder, importDashboard, verifyQueries, formatRows, summarize, metricNameCheck,
 } from './grafana.mjs';
 
-const DEFAULT_OUTPUT = './observability/grafana';
+// Resolved from this module, not the working directory, so the prototype never writes outside its own tree.
+const DEFAULT_OUTPUT = resolve(DEFINITIONS_DIR, '..');
 const DEFAULT_FOLDER = 'gh-aw';
 const DEFINITION_FILES = ['slis.yaml', 'dashboards.yaml'];
 
@@ -54,7 +55,7 @@ Usage:
 
 Flags:
   --definitions <dir>       Directory containing slis.yaml and dashboards.yaml (default: embedded set)
-  --output <dir>            Directory for dashboards/*.json and alerts/alerts.rules.yml (default: ${DEFAULT_OUTPUT})
+  --output <dir>            Directory for dashboards/*.json and alerts/alerts.rules.yml (default: the observability/grafana directory containing this tool)
   --check                   Write nothing; exit 1 if a generated file differs, is missing or is unexpected
   --init-definitions <dir>  Write the embedded slis.yaml and dashboards.yaml into <dir>, then exit
   --force                   With --init-definitions, overwrite existing files

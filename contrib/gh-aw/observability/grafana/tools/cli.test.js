@@ -152,6 +152,13 @@ test('cli: generate output equals the committed golden files, and --check agrees
   assert.equal(check.code, 0, check.err);
 });
 
+test('cli: the default --output is module-relative, not the working directory', async () => {
+  const cwd = tmp();
+  const { code, err } = await cli(['dashboards', 'generate', '--check'], { cwd });
+  assert.equal(code, 0, err);
+  assert.deepEqual(snapshot(cwd), {});
+});
+
 test('cli: generate validates before writing and writes nothing when validation fails', async () => {
   const out = tmp();
   const { code } = await cli(['dashboards', 'generate', '--definitions', customDefinitions(['slis.yaml', 'dir: max', 'dir: up']), '--output', out]);

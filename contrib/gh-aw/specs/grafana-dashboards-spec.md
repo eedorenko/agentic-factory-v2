@@ -782,6 +782,7 @@ Gaps found while designing the dashboards, checked against `specs/otel-observabi
 | P1 | Emit `gh_aw.ai.credits.usage` | Counter, unit `{credit}`; `gh-aw.workflow.name`, `gh-aw.job.name`, `gen_ai.request.model` | Defined by the OTEL specification but not emitted. Without it, cost can only be estimated from tokens and user-set prices. Enables the Tier B drilldown panels (credits per hour, credits per safe-output item) |
 | P2 | Explicit buckets for `gh_aw.agent.turns`: `[1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144]` | Histogram buckets | Turns reuse seconds-shaped default buckets, so quantiles above 30 turns fall in coarse buckets and the p95 is inaccurate at the high end |
 | P3 | Finer buckets for `gh_aw.job.duration` above one hour | Histogram buckets | Defaults are exact enough to one hour; longer jobs are coarse. Low priority |
+| P4 | `gh_aw.job.duration` SHOULD carry `gh-aw.job.name` on every observation | Histogram attribute | The metrics specification lists `gh-aw.job.name` on `gh_aw.job.duration` (`specs/otel-observability-spec.md`, section 11.5), and A.2 and the dashboards filter on it (for example `gh_aw_job_name="agent"` for the R1 heatmap). Real data from a live collector does not carry it, so job-filtered panels show No data and `agent` jobs cannot be told apart from `safe_outputs` and other jobs. Synthetic data from the seeder carried the label, which hid the gap. Emit the attribute on every observation, or the dashboards must fall back to unfiltered duration |
 
 ### B.2 Gaps That Need Data Beyond OTEL Metrics Today
 
