@@ -5,7 +5,7 @@ branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics
 pr: #608 (head was 510d8efd; run 40 pushed 236dde4f on top)
 phase: implementation; awaiting reviewer re-review + owner decision on Go port (#625) + k3d check
 checkpoint: WAIT. Go port commit b972a76b was NEVER pushed (blocked by protected package.json -> fallback issue #627, patch in run 47395258181 artifact "agent"). Owner chose (b) earlier: delete Node prototype, Go uncompiled. Reviewer asked (19:24) not to run Go build against #608 and to push Go port with package.json excluded or keep it on the fallback. Next: if owner says apply the Go port, ask owner to apply #627 bundle (protected file) OR re-do the Go port without touching package.json (package.json test glob would then still reference deleted MJS tests -> must be handled by owner). Executor lock recompile still pending (see below).
-runs: 40
+runs: 41
 
 # Understanding
 
@@ -25,6 +25,7 @@ runs: 40
 
 # Run log
 
+- Run 41 (19:55): reviewer re-reviewed 236dde4f; only open item is lock-file Medium. Not fixable from agent (.github protected + gh-aw v1.2.2 drift). Posted status, no self-trigger; waiting for owner.
 - Run 40: fixed reviewer Medium#1 + Low, added P4; flagged Go port not on branch and lock-file question.
 - Run 39: Go port written but push blocked (protected package.json).
-- Run 38: relocation pushed.
+
