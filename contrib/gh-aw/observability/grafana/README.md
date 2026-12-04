@@ -29,32 +29,28 @@ definitions/slis.yaml            the SLI table (factor, PromQL template, SLO, am
                                  truth for stats, thresholds, SLO lines and alerts. Edit thresholds here.
 definitions/dashboards.yaml      dashboard structure: panels, order, links (declarative)
 definitions/README.md            the {{template}} vocabulary used by `expr` fields
-schemas/*.schema.json            JSON Schemas (Draft-07) for slis.yaml and dashboards.yaml, validated by the prototype loader; for editors and the Go `validate`
+schemas/*.schema.json            JSON Schemas (Draft-07) for slis.yaml and dashboards.yaml, validated by `gh aw observability dashboards validate`; also for editors
 dashboards/*.json                generated, importable into Grafana (do not edit by hand)
 alerts/alerts.rules.yml          generated Prometheus alert rules, one per breached SLO
-tools/cli.mjs                    reference `gh aw observability dashboards generate | validate | import`
-tools/generate.mjs               the engine: definitions -> dashboard JSON (pure functions)
-tools/definitions.mjs            loads and validates the YAML, derives SLI-driven panels, dashboard variables
-tools/templates.mjs              expands {{template}} calls into PromQL; the metric and label name map
-tools/grafana.mjs                Grafana HTTP client used by `import` and the smoke test
-tools/yaml-lite.mjs, schema-lite.mjs   dependency-free YAML subset parser and JSON Schema (Draft-07 subset) checker
-tools/smoke-test.mjs             human-run: import into Grafana and run every query (wraps grafana.mjs)
+tools/smoke-test.mjs             human-run: import into Grafana and run every query (zero dependencies, Node 18+)
+embed.go                         embeds the definitions and schemas into the `gh aw` binary
 tools/seed-metrics.mjs           SYNTHETIC data server for trying the dashboards without real telemetry
 METRICS-PROPOSAL.md              upstream metric gaps (G1-G4)
 ```
 
-Edit a definition, then run `node observability/grafana/tools/cli.mjs dashboards generate`. `npm test` fails
-if the committed JSON or alert rules are stale (`dashboards generate --check` does the same in CI). The prototype
-CLI mirrors the experimental `gh aw observability dashboards` command of the spec (section 8); the Go
-implementation is a separate step.
+Edit a definition, then run `gh aw observability dashboards generate`. The Go tests
+(`go test ./pkg/cli/observability/`) fail if the committed JSON or alert rules are stale, and
+`dashboards generate --check` does the same in CI. The command is implemented in Go
+(`pkg/cli/observability/`, registered by `pkg/cli/observability_command.go`) and is experimental
+(spec section 8).
 
 ## Command line
 
 ```
-node observability/grafana/tools/cli.mjs dashboards generate [--definitions <dir>] [--output <dir>] [--check]
-node observability/grafana/tools/cli.mjs dashboards generate --init-definitions <dir> [--force]
-node observability/grafana/tools/cli.mjs dashboards validate [--definitions <dir>] [--json]
-GRAFANA_TOKEN=... node observability/grafana/tools/cli.mjs dashboards import --url <url> --datasource-uid <uid> \
+gh aw observability dashboards generate [--definitions <dir>] [--output <dir>] [--check]
+gh aw observability dashboards generate --init-definitions <dir> [--force]
+gh aw observability dashboards validate [--definitions <dir>] [--json]
+GRAFANA_TOKEN=... gh aw observability dashboards import --url <url> --datasource-uid <uid> \
   [--folder <title>] [--definitions <dir>] [--from <dir>] [--dry-run] [--verify] [--allow-insecure-http]
 ```
 
@@ -112,7 +108,7 @@ The dashboards use only these canonical series:
 Your collector may also expose alias or compat series (`gh_aw_run_duration_seconds_*`,
 `gh_aw_safe_outputs_total`, `gen_ai_client_inference_usage_*_total`, `gh_aw_tokens_*_total`). The
 dashboards never use them, because summing them double-counts. If your mapping differs, change
-the one name map (`METRICS` in `tools/templates.mjs`) and regenerate.
+the one name map (`metricDefs` in `pkg/cli/observability/templates.go`) and regenerate.
 
 Token contract (same as gh-aw `model_costs.cjs`): `input` **includes** cache reads, while cache writes are a separate series. Panels subtract cache reads from input for the non-cache view, add cache writes to the total, and bill cache reads and writes at their own price variables.
 
@@ -147,7 +143,7 @@ The dashboards link to each other by uid and share the `gh-aw` tag, so import al
 
 ```
 GRAFANA_TOKEN=<service-account-token> \
-  node observability/grafana/tools/cli.mjs dashboards import --url https://<host> --datasource-uid <datasource-uid> \
+  gh aw observability dashboards import --url https://<host> --datasource-uid <datasource-uid> \
   --folder "gh-aw (test)" --verify
 ```
 

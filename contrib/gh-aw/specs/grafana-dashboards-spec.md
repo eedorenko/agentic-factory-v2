@@ -25,7 +25,7 @@ Dashboards start from what the consumers of gh-aw workflows expect (happiness fa
 
 This is a Working Draft proposed to the `github/gh-aw` maintainers for review before implementation in gh-aw. It is self-contained: the data model, template vocabulary, source metrics, dashboards, alert rules, command line interface and compliance tests are all defined in this document. It is expected to change with maintainer feedback and with operational experience.
 
-The `gh aw observability dashboards` command group (section 8) is a core deliverable of this proposal, not a later phase, and it is **experimental**: its flags, output and the definition schemas may change without notice until the experimental marker is removed. A Node.js prototype in the contributing repository (`observability/grafana/tools/`) exists only as the reference oracle whose output the Go implementation is compared with (OBS-034); it is not proposed for inclusion in gh-aw. SLO thresholds in this version are initial defaults chosen without a measured baseline (see OBS-030).
+The `gh aw observability dashboards` command group (section 8) is a core deliverable of this proposal, not a later phase, and it is **experimental**: its flags, output and the definition schemas may change without notice until the experimental marker is removed. The command is implemented in Go (`pkg/cli/observability/`) with no Node.js dependency; its output is compared with committed golden files (OBS-034). SLO thresholds in this version are initial defaults chosen without a measured baseline (see OBS-030).
 
 **Governance**: This specification is maintained by the GitHub gh-aw Team. Feedback and errata should be submitted as issues to the `github/gh-aw` repository.
 
@@ -537,10 +537,9 @@ With `--verify` the command runs each panel and variable query through Grafana's
 |------|---------|
 | `pkg/cli/observability_command.go` | Cobra `observability` command group and its `dashboards` subcommand group with `generate`, `validate` and `import` |
 | `pkg/cli/observability/` | Go packages: YAML loading and validation (section 4), template expansion (section 5.2), panel derivation and rendering (sections 5.3 to 5.5), alert rendering (section 7), Grafana client (section 8.4) |
-| `pkg/cli/observability/definitions/` | `slis.yaml` and `dashboards.yaml`, embedded with `go:embed` |
-| `pkg/cli/observability/schemas/slis.schema.json`, `pkg/cli/observability/schemas/dashboards.schema.json` | The JSON Schemas of section 4.3, embedded with `go:embed` (as the other gh-aw schemas are) and compiled for `validate` |
+| `observability/grafana/definitions/` | `slis.yaml` and `dashboards.yaml`; the default definition set, embedded with `go:embed` by `observability/grafana/embed.go` |
+| `observability/grafana/schemas/slis.schema.json`, `observability/grafana/schemas/dashboards.schema.json` | The JSON Schemas of section 4.3, published for editors and other tools and embedded by the same `embed.go`, so the embedded and published copies cannot differ; compiled for `validate` |
 | `observability/grafana/dashboards/`, `observability/grafana/alerts/` | Golden generated output (OBS-034), importable by hand without the CLI |
-| `observability/grafana/schemas/` | The same two JSON Schemas, published for editors and other tools; a test MUST assert they equal the embedded copies |
 | `observability/grafana/README.md` | Operator guide: collector prerequisites (section 9.3), import, variables |
 | `docs/src/content/docs/reference/observability-grafana.md` | Reference documentation for the command |
 | `specs/grafana-dashboards-spec.md` | This specification |
@@ -600,7 +599,7 @@ SLO thresholds in this version are defaults chosen without a measured baseline.
 
 ## 10. Compliance Testing
 
-Tests for the generator requirements (OBS-001 to OBS-031, OBS-043 and OBS-044) and for the command requirements (OBS-032 to OBS-042) are implemented in the prototype (`observability/grafana/tools/`, run with `npm test`) and are ported to Go as part of the command. A traceability test fails if a requirement is missing from the checklist, or if a listed test no longer exists.
+Tests for the generator requirements (OBS-001 to OBS-031, OBS-043 and OBS-044) and for the command requirements (OBS-032 to OBS-042) are implemented as Go tests in `pkg/cli/observability/` (`definitions_test.go`, `generate_test.go`, `commands_test.go`, `spec_test.go`). A traceability test fails if a requirement is missing from the checklist, or if a listed test no longer exists.
 
 ### 10.1 Test Requirements
 
@@ -609,7 +608,7 @@ Tests for the generator requirements (OBS-001 to OBS-031, OBS-043 and OBS-044) a
 | T-OBS-001 | OBS-001 | Unknown fields are rejected in both files | `rejects unknown fields` |
 | T-OBS-002 | OBS-002 | SLI ids and alert names are unique | `ids and alert names are unique` |
 | T-OBS-003 | OBS-003 | Direction, SLO and amber placement are validated | `every SLI has a factor, query, and a coherent SLO` |
-| T-OBS-004 | OBS-004 | Informational SLIs cannot carry an SLO or alert | `informational SLIs cannot carry` |
+| T-OBS-004 | OBS-004 | Informational SLIs cannot carry an SLO or alert | `Informational cannot carry an SLO or alert` |
 | T-OBS-005 | OBS-005 | Every SLI expands at both scopes with no template left over | `leaves no unexpanded template` |
 | T-OBS-006 | OBS-006 | Alert severity and `min_jobs` window are validated | `alert rules need a window` |
 | T-OBS-007 | OBS-007 | Unique uid and title; every factor has a scan dashboard | `every factor must have its scan dashboard` |
@@ -618,24 +617,24 @@ Tests for the generator requirements (OBS-001 to OBS-031, OBS-043 and OBS-044) a
 | T-OBS-010 | OBS-010 | Committed JSON and alerts are fresh and deterministic | `committed dashboard JSON is fresh` |
 | T-OBS-011 | OBS-011 | Ratio shows no data for a zero denominator | `ratio shows no data` |
 | T-OBS-012 | OBS-012 | Total tokens add cache writes, not cache reads | `total_tokens adds cache writes` |
-| T-OBS-013 | OBS-013 | Token types match the emitter | `token-type filters match the values gh-aw emits` |
+| T-OBS-013 | OBS-013 | Token types match the emitter | `Token type filters match emitter` |
 | T-OBS-026 | OBS-043 | Tier B ratios show no data while the metric is absent | `tier B ratio panels show no data` |
 | T-OBS-027 | OBS-044 | Definition files validate against the JSON Schemas, and the schemas reject unknown or malformed fields | `schemas validate the definition files` |
 | T-OBS-014 | OBS-014 | Fleet queries have no `$workflow` | `fleet queries carry no $workflow filter` |
 | T-OBS-015 | OBS-015 | Threshold steps put the SLO on the met side | `threshold steps colour the right side of the SLO` |
 | T-OBS-016 | OBS-016, OBS-017, OBS-031 | Glance banner and one stat per factor, linking to scan | `glance: telemetry banner plus five factor stat panels` |
-| T-OBS-018 | OBS-018 | Scan table sorted worst first, drilldown link, SLO line | `scan: every panel traces to SLI ids of its own factor` |
+| T-OBS-018 | OBS-018 | Scan table sorted worst first, drilldown link, SLO line | `Scan every panel traces to SLIs of its own factor` |
 | T-OBS-019 | OBS-019 | Every SLI is on its factor's scan dashboard | `is shown on a scan dashboard` |
-| T-OBS-020 | OBS-020 | Panel descriptions, units, `noValue`, no null-to-zero | `every panel has description, unit, datasource variable and noValue` |
-| T-OBS-021 | OBS-021 | Metric names from the map, no aliases, Tier B only in its row | `metrics come from the name map` |
-| T-OBS-022 | OBS-022 | Data source variable, defined variables, no overlap | `unique panel ids and no overlapping gridPos` |
+| T-OBS-020 | OBS-020 | Panel descriptions, units, `noValue`, no null-to-zero | `Every dashboard panels are well formed` |
+| T-OBS-021 | OBS-021 | Metric names from the map, no aliases, Tier B only in its row | `Every dashboard panels are well formed` |
+| T-OBS-022 | OBS-022 | Data source variable, defined variables, no overlap | `Every dashboard panels are well formed` |
 | T-OBS-023 | OBS-023 | Commit dashboard variables and Actions link | `commit: drilldown has workflow/job/model variables` |
 | T-OBS-024 | OBS-024, OBS-026 | One rule per SLI alert, thresholds from the table, no Tier B | `alerts: one rule per SLI alert` |
 | T-OBS-025 | OBS-025 | Minimum-job guard on ratio and quantile alerts | `require a minimum job count` |
-| T-OBS-028 | OBS-032 | Every invocation prints the experimental notice on standard error only | `prints the experimental notice` |
-| T-OBS-029 | OBS-032 | The group and every subcommand help begin with `Experimental:` | `help begin with "Experimental:"` |
-| T-OBS-030 | OBS-033 | `dashboards` provides exactly `generate`, `validate`, `import` and `observability` defines none directly | `dashboards provides exactly generate` |
-| T-OBS-031 | OBS-033 | Exit codes 0, 1 and 2, and `--definitions` on every subcommand | `exit codes are 0 on success` |
+| T-OBS-028 | OBS-032 | Every invocation prints the experimental notice on standard error only | `Command prints the experimental notice` |
+| T-OBS-029 | OBS-032 | The group and every subcommand help begin with `Experimental:` | `Command help begins with Experimental` |
+| T-OBS-030 | OBS-033 | `dashboards` provides exactly `generate`, `validate`, `import` and `observability` defines none directly | `Command dashboards provides exactly generate` |
+| T-OBS-031 | OBS-033 | Exit codes 0, 1 and 2, and `--definitions` on every subcommand | `Generate exit codes are zero on success` |
 | T-OBS-032 | OBS-034 | Generated output equals the committed golden files and `--check` agrees | `generate output equals the committed golden files` |
 | T-OBS-033 | OBS-035 | `generate` validates before writing and writes nothing on failure | `generate validates before writing` |
 | T-OBS-034 | OBS-035 | `generate` writes only its files, deletes nothing, and `--check` writes nothing | `generate writes only its own files` |
@@ -646,7 +645,7 @@ Tests for the generator requirements (OBS-001 to OBS-031, OBS-043 and OBS-044) a
 | T-OBS-039 | OBS-040 | `import` validates before the first request; `--dry-run` makes none | `import validates and generates before the first request` |
 | T-OBS-040 | OBS-041 | `import` contacts only the `--url` host, refuses plain http, attempts every dashboard | `import contacts only the --url host` |
 | T-OBS-041 | OBS-041 | `import` applies a request timeout | `import applies a request timeout` |
-| T-OBS-042 | OBS-042 | `--verify` exits 1 on `ERROR` and not on `NO DATA` | `import --verify exits 1` |
+| T-OBS-042 | OBS-042 | `--verify` exits 1 on `ERROR` and not on `NO DATA` | `Import verify exits one on a query error` |
 
 OBS-027 to OBS-030 are verified by review: the generator imports no network or `eval` facility, and the artefacts are inspected for credentials. OBS-030 is a SHOULD and is operator practice. OBS-032 to OBS-042 apply to the command: command tests run it in-process against a temporary directory, and `import` tests run against a local HTTP test server that stands in for Grafana (no real Grafana is required). The Go command is tested the same way.
 
@@ -810,8 +809,8 @@ Gaps found while designing the dashboards, checked against `specs/otel-observabi
 
 - Section 1.1 frames observability as two dimensions: measuring and monitoring (metrics), and troubleshooting (logs and traces). This specification covers monitoring only; glance, scan and commit are all monitoring tiers, and logs and traces are out of scope (section 1.2). This is why happiness factors, SLIs and SLOs are defined. Cites the Azure IoT Edge observability guidance.
 - Renamed the command group to `gh aw observability dashboards` (`generate`, `validate`, `import`), scoped by topic so that `gh aw observability logs`, `traces` and similar can be added later without breaking changes (section 8).
-- Added section 4.3 and requirement OBS-044: JSON Schemas (`slis.schema.json`, `dashboards.schema.json`) for the two definition files, used by `validate`. The prototype ships them in `observability/grafana/schemas/` and its loader validates the definition files against them; the Go `validate` command does the same (OBS-037).
-- The prototype implements the command (`observability/grafana/tools/cli.mjs`, run as `node cli.mjs dashboards <command>`), and tests T-OBS-028 to T-OBS-042 cover OBS-032 to OBS-042. The dashboard `uid` is constrained to `[A-Za-z0-9_-]{1,40}` because it names the generated file and the Grafana URL.
+- Added section 4.3 and requirement OBS-044: JSON Schemas (`slis.schema.json`, `dashboards.schema.json`) for the two definition files, used by `validate`. They live in `observability/grafana/schemas/`, are embedded in the binary (`observability/grafana/embed.go`) and the loader validates the definition files against them; `validate` does the same (OBS-037).
+- The Go command implements section 8 (`pkg/cli/observability_command.go`, `pkg/cli/observability/`), and tests T-OBS-028 to T-OBS-042 cover OBS-032 to OBS-042. The dashboard `uid` is constrained to `[A-Za-z0-9_-]{1,40}` because it names the generated file and the Grafana URL.
 
 ### Version 0.2.0 (Working Draft) — 2026-12-03
 
