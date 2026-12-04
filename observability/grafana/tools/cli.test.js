@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -334,6 +335,18 @@ test('cli: import contacts only the --url host, refuses non-loopback http, and a
     assert.equal(r.out.trim().split('\n').length, 7);
     assert.ok(grafana.requests.every((q) => q.url.startsWith('/api/')), 'only the Grafana API is contacted');
   } finally { await grafana.close(); }
+});
+
+test('smoke-test refuses a non-loopback http GRAFANA_URL before sending the token', () => {
+  const script = join(GRAFANA_DIR, 'tools', 'smoke-test.mjs');
+  const r = spawnSync(process.execPath, [script], {
+    env: { PATH: process.env.PATH, GRAFANA_URL: 'http://grafana.example.com', GRAFANA_TOKEN: 'secret-token', PROM_DS_UID: 'p' },
+    encoding: 'utf8',
+    timeout: 10000,
+  });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /refusing plain http/);
+  assert.ok(!r.stderr.includes('secret-token'));
 });
 
 test('cli: import applies a request timeout', async () => {

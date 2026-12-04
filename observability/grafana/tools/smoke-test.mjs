@@ -6,7 +6,8 @@
 //     node observability/grafana/tools/smoke-test.mjs [--no-import] [--folder "gh-aw (test)"]
 //
 // Exit code is non-zero when any query returns an ERROR. NO DATA is reported but is not an
-// error (Tier B panels are expected to have none). Zero dependencies; Node 18+.
+// error (Tier B panels are expected to have none). A non-loopback http:// GRAFANA_URL is refused so the
+// token never crosses the network in cleartext (OBS-041). Zero dependencies; Node 18+.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +28,7 @@ if (!GRAFANA_URL || !GRAFANA_TOKEN || !PROM_DS_UID) {
 }
 
 try {
-  const client = createClient({ baseUrl: checkBaseUrl(GRAFANA_URL, { allowInsecureHttp: true }), token: GRAFANA_TOKEN });
+  const client = createClient({ baseUrl: checkBaseUrl(GRAFANA_URL), token: GRAFANA_TOKEN });
   const dashboards = readdirSync(DASH_DIR).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(readFileSync(join(DASH_DIR, f), 'utf8')));
 
   if (doImport) {
