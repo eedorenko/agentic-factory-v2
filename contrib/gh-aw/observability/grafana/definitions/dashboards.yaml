@@ -21,7 +21,7 @@
 #   link        scan dashboard of a factor, or `actions` (GitHub Actions run list)
 #   targets     [{expr, legend}]; `expr` is PromQL with {{template}} calls
 #   unit, decimals, min, max, stack, thresholds, threshold_base, text_mode, mappings,
-#   transformations, overrides, instant, sort, filters, note, tier (A | B), question
+#   transformations, overrides, instant, sort ({by, desc}: table sort column), filters, note, tier (A | B), question
 #
 # A panel without `targets` is derived from its SLIs:
 #   stat + one SLI        the fleet-level value, coloured by the SLI's SLO thresholds

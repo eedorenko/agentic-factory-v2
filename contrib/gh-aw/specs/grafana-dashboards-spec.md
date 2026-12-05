@@ -17,7 +17,7 @@ sidebar:
 
 ## Abstract
 
-This specification defines how GitHub Agentic Workflows (gh-aw) operators observe a fleet of agentic workflows with Grafana. Observability has two dimensions: measuring and monitoring, done with metrics, and troubleshooting, done with logs and traces. This specification covers the first dimension only. It defines a declarative data model, in two YAML files with published JSON Schemas, for service level indicators (SLIs), service level objectives (SLOs), dashboards and alert rules. It also defines the processing model that turns those files into importable Grafana dashboard JSON and Prometheus alert rules, and the three-tier dashboard structure (glance, scan, commit) that the generator produces. It defines the experimental `gh aw observability dashboards` command group (`build`, `validate`, `import`) that runs the processing model and publishes the result to Grafana.
+This specification defines how GitHub Agentic Workflows (gh-aw) operators observe a fleet of agentic workflows with Grafana. Observability has two dimensions: measuring and monitoring, done with metrics, and troubleshooting, done with logs and traces. This specification covers the first dimension only. It defines a declarative data model, in two YAML files with published JSON Schemas, for service level indicators (SLIs), service level objectives (SLOs), dashboards and alert rules. It also defines the processing model that turns those files into importable Grafana dashboard JSON and Prometheus alert rules, and the three-tier dashboard structure (glance, scan, commit) that the generator produces. It defines the experimental `gh aw observability dashboards` command group (`build`, `extract`, `validate`, `import`) that runs the processing model, publishes the result to Grafana and recovers definitions from edited dashboards.
 
 Dashboards start from what the consumers of gh-aw workflows expect (happiness factors) rather than from the list of available metrics. Every panel traces to a happiness factor, an SLI and an SLO. The source metrics are those emitted by gh-aw as OpenTelemetry metrics (`specs/otel-observability-spec.md`) and exported to Prometheus.
 
@@ -88,7 +88,7 @@ This specification covers:
 - The generator that produces Grafana dashboard JSON (schema 39) and Prometheus alert rules
 - The structure, panels, variables and links of the seven generated dashboards
 - The generated alert rules
-- The experimental `gh aw observability dashboards` command group: `build`, `validate` and `import` (section 8)
+- The experimental `gh aw observability dashboards` command group: `build`, `extract`, `validate` and `import` (section 8)
 - The source metrics the dashboards consume (Appendix A) and the upstream metric gaps found (Appendix B)
 - Conformance requirements and test procedures
 
@@ -247,7 +247,7 @@ dashboards:
 
 **Dashboard fields**: `uid`, `title`, `description`, `tier`, `variables` and `panels` are REQUIRED. `uid` MUST match `[A-Za-z0-9_-]{1,40}`, because it names the generated file and the Grafana URL. `tags`, `filters` (variables whose `label=~"$variable"` matcher is added to every series), `window` (default window for template calls) and `sections` (titled, optionally collapsed rows after the panels) are OPTIONAL.
 
-**Panel fields**: `viz` is REQUIRED and MUST be one of `stat`, `table`, `timeseries`, `heatmap`, `bargauge`, `piechart` (OBS-008). A panel MUST have `targets` or `slis`. Every generated panel MUST have a `title` and a `question` (OBS-008); both are derived when the panel is derived from SLIs (section 5.3). Other fields: `slis`, `at`, `w`, `h`, `link` (`actions` or a factor key), `targets` (`[{expr, legend}]`), `columns`, `unit`, `decimals`, `min`, `max`, `stack`, `thresholds`, `threshold_base`, `text_mode`, `mappings`, `transformations`, `overrides`, `instant`, `filters`, `note`, `tier` (`A` or `B`, default `A`).
+**Panel fields**: `viz` is REQUIRED and MUST be one of `stat`, `table`, `timeseries`, `heatmap`, `bargauge`, `piechart` (OBS-008). A panel MUST have `targets` or `slis`. Every generated panel MUST have a `title` and a `question` (OBS-008); both are derived when the panel is derived from SLIs (section 5.3). Other fields: `slis`, `at`, `w`, `h`, `link` (`actions` or a factor key), `targets` (`[{expr, legend}]`), `columns`, `unit`, `decimals`, `min`, `max`, `stack`, `thresholds`, `threshold_base`, `text_mode`, `mappings`, `transformations`, `overrides`, `instant`, `sort` (`{by, desc}`, the column a table is sorted by), `filters`, `note`, `tier` (`A` or `B`, default `A`).
 
 **Requirements**
 
@@ -455,6 +455,7 @@ Observability is broader than dashboards: logs, traces and alerting pipelines ar
 
 ```
 gh aw observability dashboards build [flags]    Build dashboards and alert rules from definitions
+gh aw observability dashboards extract [flags]  Turn Grafana dashboard JSON back into definitions
 gh aw observability dashboards validate [flags]    Check definitions without writing anything
 gh aw observability dashboards import   [flags]    Push generated dashboards to a Grafana instance
 ```
@@ -466,7 +467,7 @@ gh aw observability dashboards import   [flags]    Push generated dashboards to 
 While experimental, flags, output formats, exit codes and the definition schema MAY change in any release without a deprecation period, and the command MUST NOT be relied on in automation without pinning the `gh aw` version. The marker is removed by a change to this specification that moves it out of Working Draft status.
 
 - **OBS-032**: The `observability` group, the `dashboards` group and each subcommand MUST be marked experimental: the short help of each MUST begin with `Experimental:`, and every invocation MUST print a one-line experimental notice to standard error. The notice MUST NOT be written to standard output, so that output remains machine readable.
-- **OBS-033**: The `dashboards` group MUST provide exactly the subcommands `build`, `validate` and `import`, and the `observability` group MUST NOT define any of them directly. Every dashboards subcommand MUST accept `--definitions <dir>` (default: the definition set embedded in the extension) and MUST exit with 0 on success, 1 on a validation, build or import failure, and 2 on a usage error.
+- **OBS-033**: The `dashboards` group MUST provide exactly the subcommands `build`, `extract`, `validate` and `import`, and the `observability` group MUST NOT define any of them directly. Every dashboards subcommand MUST accept `--definitions <dir>` (default: the definition set embedded in the extension) and MUST exit with 0 on success, 1 on a validation, build or import failure, and 2 on a usage error.
 
 ### 8.2 `build`
 
@@ -488,6 +489,29 @@ Output is the seven dashboards and the alert rule file of sections 6 and 7 for t
 - **OBS-034**: For the embedded definition set, the output MUST equal golden files committed in the `gh-aw` repository (`observability/grafana/`), and continuous integration MUST fail when `build --check` reports a difference.
 - **OBS-035**: `build` MUST validate before writing and MUST write nothing when validation fails. It MUST write only the files it generates and MUST NOT delete other files. With `--check` it MUST NOT write or modify any file.
 - **OBS-036**: `--init-definitions` MUST NOT overwrite an existing file unless `--force` is given, and MUST write only `slis.yaml` and `dashboards.yaml`.
+
+### 8.2.1 `extract`
+
+```
+gh aw observability dashboards extract --from <dir|file> [--output <dir>] [--definitions <dir>] [--force]
+```
+
+`extract` is the reverse of `build`: it turns Grafana dashboard JSON back into `slis.yaml` and `dashboards.yaml`, so that a dashboard edited in the Grafana UI and exported as JSON is captured in source control.
+
+| Flag | Default | Meaning |
+|------|---------|---------|
+| `--from <dir\|file>` | required | One dashboard JSON file, or a directory of `*.json` files (the `dashboards/` directory `build` writes, or a directory that holds one) |
+| `--output <dir>` | `./observability/grafana/definitions` | Directory to write `slis.yaml` and `dashboards.yaml` into (created if absent) |
+| `--definitions <dir>` | embedded set | Base definitions: the source of `slis.yaml` and of the dashboards that are not extracted |
+| `--force` | off | Overwrite existing files in `--output` |
+
+`extract` is a lossy direction and is experimental within an experimental command. It MUST state its limits in its help text. In this version:
+
+- PromQL is written as literal `targets`; template calls and SLI derivation are not recovered. Panel structure (`viz`, grid position, unit, decimals, min, max, thresholds, mappings, transformations, overrides, links, table sort), dashboard variables, tags, rows and SLI references (from the panel description) are recovered.
+- `slis.yaml` is copied from the base definitions, because SLI queries, SLOs and alerts cannot be recovered from dashboards. An extracted dashboard replaces the base dashboard with the same `uid`; base dashboards that were not extracted are kept.
+- What the definition format cannot express is dropped with a warning on standard error: panel types outside the `viz` set, panels without queries, variables that are not in the variable list, and dashboard settings that `build` fixes (time range, refresh, dashboard links). Panel ids are renumbered.
+
+- **OBS-045**: `extract` MUST write nothing unless the extracted definitions pass the same validation as `validate`, MUST NOT overwrite `slis.yaml` or `dashboards.yaml` in `--output` unless `--force` is given, and MUST write only those two files. For the dashboards that `build` writes from the embedded definitions, `build` followed by `extract` and `build` again MUST give identical JSON. Where `build` would not reproduce an extracted dashboard, `extract` MUST warn on standard error.
 
 ### 8.3 `validate`
 
@@ -535,7 +559,7 @@ With `--verify` the command runs each panel and variable query through Grafana's
 
 | Path | Content |
 |------|---------|
-| `pkg/cli/observability_command.go` | Cobra `observability` command group and its `dashboards` subcommand group with `build`, `validate` and `import` |
+| `pkg/cli/observability_command.go` | Cobra `observability` command group and its `dashboards` subcommand group with `build`, `extract`, `validate` and `import` |
 | `pkg/cli/observability/` | Go packages: YAML loading and validation (section 4), template expansion (section 5.2), panel derivation and rendering (sections 5.3 to 5.5), alert rendering (section 7), Grafana client (section 8.4) |
 | `observability/grafana/definitions/` | `slis.yaml` and `dashboards.yaml`; the default definition set, embedded with `go:embed` by `observability/grafana/embed.go` |
 | `observability/grafana/schemas/slis.schema.json`, `observability/grafana/schemas/dashboards.schema.json` | The JSON Schemas of section 4.3, published for editors and other tools and embedded by the same `embed.go`, so the embedded and published copies cannot differ; compiled for `validate` |
@@ -599,7 +623,7 @@ SLO thresholds in this version are defaults chosen without a measured baseline.
 
 ## 10. Compliance Testing
 
-Tests for the generator requirements (OBS-001 to OBS-031, OBS-043 and OBS-044) and for the command requirements (OBS-032 to OBS-042) are implemented as Go tests in `pkg/cli/observability/` (`definitions_test.go`, `build_test.go`, `commands_test.go`, `spec_test.go`). A traceability test fails if a requirement is missing from the checklist, or if a listed test no longer exists.
+Tests for the generator requirements (OBS-001 to OBS-031, OBS-043 and OBS-044) and for the command requirements (OBS-032 to OBS-042 and OBS-045) are implemented as Go tests in `pkg/cli/observability/` (`definitions_test.go`, `build_test.go`, `commands_test.go`, `extract_test.go`, `spec_test.go`). A traceability test fails if a requirement is missing from the checklist, or if a listed test no longer exists.
 
 ### 10.1 Test Requirements
 
@@ -633,7 +657,7 @@ Tests for the generator requirements (OBS-001 to OBS-031, OBS-043 and OBS-044) a
 | T-OBS-025 | OBS-025 | Minimum-job guard on ratio and quantile alerts | `require a minimum job count` |
 | T-OBS-028 | OBS-032 | Every invocation prints the experimental notice on standard error only | `Command prints the experimental notice` |
 | T-OBS-029 | OBS-032 | The group and every subcommand help begin with `Experimental:` | `Command help begins with Experimental` |
-| T-OBS-030 | OBS-033 | `dashboards` provides exactly `build`, `validate` and `import`, and `observability` defines none directly | `Command dashboards provides exactly build` |
+| T-OBS-030 | OBS-033 | `dashboards` provides exactly `build`, `extract`, `validate` and `import`, and `observability` defines none directly | `Command dashboards provides exactly build` |
 | T-OBS-031 | OBS-033 | Exit codes 0, 1 and 2, and `--definitions` on every subcommand | `Build exit codes are zero on success` |
 | T-OBS-032 | OBS-034 | Generated output equals the committed golden files and `--check` agrees | `build output equals the committed golden files` |
 | T-OBS-033 | OBS-035 | `build` validates before writing and writes nothing on failure | `build validates before writing` |
@@ -646,8 +670,11 @@ Tests for the generator requirements (OBS-001 to OBS-031, OBS-043 and OBS-044) a
 | T-OBS-040 | OBS-041 | `import` contacts only the `--url` host, refuses plain http, attempts every dashboard | `import contacts only the --url host` |
 | T-OBS-041 | OBS-041 | `import` applies a request timeout | `import applies a request timeout` |
 | T-OBS-042 | OBS-042 | `--verify` exits 1 on `ERROR` and not on `NO DATA` | `Import verify exits one on a query error` |
+| T-OBS-043 | OBS-045 | `build`, `extract`, `build` gives identical JSON for the committed dashboards | `Extract then build reproduces the committed dashboards exactly` |
+| T-OBS-044 | OBS-045 | `extract` refuses to overwrite without `--force`, writes nothing on failure, and warns about what it cannot express | `Extract refuses to overwrite without force` |
+| T-OBS-045 | OBS-045 | `extract` captures a UI edit, keeps unextracted base dashboards, and reports what `build` does not reproduce | `Extract captures an edit made in the Grafana UI` |
 
-OBS-027 to OBS-030 are verified by review: the generator imports no network or `eval` facility, and the artefacts are inspected for credentials. OBS-030 is a SHOULD and is operator practice. OBS-032 to OBS-042 apply to the command: command tests run it in-process against a temporary directory, and `import` tests run against a local HTTP test server that stands in for Grafana (no real Grafana is required). The Go command is tested the same way.
+OBS-027 to OBS-030 are verified by review: the generator imports no network or `eval` facility, and the artefacts are inspected for credentials. OBS-030 is a SHOULD and is operator practice. OBS-032 to OBS-042 and OBS-045 apply to the command: command tests run it in-process against a temporary directory, and `import` tests run against a local HTTP test server that stands in for Grafana (no real Grafana is required). The Go command is tested the same way.
 
 ### 10.2 Compliance Checklist
 
@@ -697,6 +724,7 @@ OBS-027 to OBS-030 are verified by review: the generator imports no network or `
 | OBS-042 Verify semantics | T-OBS-042 | 2 | Recommended |
 | OBS-043 Tier B ratios have no zero-fill | T-OBS-026 | 1 | Required |
 | OBS-044 JSON Schemas for definition files | T-OBS-027 | 1 | Required |
+| OBS-045 Extract is validated, never clobbers, and round-trips | T-OBS-043, T-OBS-044, T-OBS-045 | 1 | Required |
 
 ---
 
@@ -808,6 +836,7 @@ Gaps found while designing the dashboards, checked against `specs/otel-observabi
 ### Version 0.3.0 (Working Draft) — 2026-12-03
 
 - Renamed the `generate` subcommand to `build` (`gh aw observability dashboards build`). The Go method `Definitions.Generate` is now `Definitions.Build`.
+- Added the `extract` subcommand (section 8.2.1) and requirement OBS-045: the reverse of `build`, turning Grafana dashboard JSON back into `slis.yaml` and `dashboards.yaml`. It starts with a subset (panel structure, variables and SLI references; PromQL as literals) and `build`, `extract`, `build` gives identical JSON for the committed dashboards. Added the optional panel field `sort` (table sort column and direction) so extracted tables keep their order, and tests T-OBS-043 to T-OBS-045.
 - Section 1.1 frames observability as two dimensions: measuring and monitoring (metrics), and troubleshooting (logs and traces). This specification covers monitoring only; glance, scan and commit are all monitoring tiers, and logs and traces are out of scope (section 1.2). This is why happiness factors, SLIs and SLOs are defined. Cites the Azure IoT Edge observability guidance.
 - Renamed the command group to `gh aw observability dashboards` (`build`, `validate`, `import`), scoped by topic so that `gh aw observability logs`, `traces` and similar can be added later without breaking changes (section 8).
 - Added section 4.3 and requirement OBS-044: JSON Schemas (`slis.schema.json`, `dashboards.schema.json`) for the two definition files, used by `validate`. They live in `observability/grafana/schemas/`, are embedded in the binary (`observability/grafana/embed.go`) and the loader validates the definition files against them; `validate` does the same (OBS-037).

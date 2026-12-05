@@ -191,6 +191,11 @@ func LoadDefinitions(fsys fs.FS) (*Definitions, error) {
 	if err != nil {
 		return nil, err
 	}
+	return loadDocuments(docs)
+}
+
+// loadDocuments validates two parsed documents and resolves them into definitions.
+func loadDocuments(docs map[string]any) (*Definitions, error) {
 	if issues := schemaIssues(docs); len(issues) > 0 {
 		return nil, &DefinitionError{Issues: issues}
 	}

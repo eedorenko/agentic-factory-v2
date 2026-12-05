@@ -124,6 +124,13 @@
         "transformations": { "description": "Grafana transformations, passed through.", "type": "array", "items": { "type": "object" } },
         "overrides": { "description": "Grafana field overrides, passed through.", "type": "array", "items": { "type": "object" } },
         "instant": { "type": "boolean" },
+        "sort": {
+          "description": "Table sort: the column display name and the direction.",
+          "type": "object",
+          "required": ["by"],
+          "additionalProperties": false,
+          "properties": { "by": { "type": "string", "minLength": 1 }, "desc": { "type": "boolean" } }
+        },
         "filters": { "type": "array", "items": { "$ref": "#/definitions/filterVariable" } },
         "note": { "type": "string" },
         "tier": { "description": "Metric tier: A is emitted today, B is not yet.", "type": "string", "enum": ["A", "B"] }

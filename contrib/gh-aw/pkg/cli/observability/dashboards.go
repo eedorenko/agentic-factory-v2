@@ -227,7 +227,7 @@ func (d *Definitions) derivedStat(p obj, s *SLI, file, where string) (*Panel, er
 var panelKeys = []string{
 	"title", "viz", "slis", "at", "w", "h", "link", "targets", "columns", "unit", "decimals", "min", "max", "stack",
 	"thresholds", "threshold_base", "text_mode", "mappings", "transformations", "overrides", "instant", "filters",
-	"note", "tier", "question",
+	"note", "tier", "question", "sort",
 }
 
 func (d *Definitions) buildPanel(dash obj, vars []string, raw obj, file, where string) (*Panel, error) {
@@ -364,6 +364,9 @@ func (d *Definitions) overlay(panel *Panel, raw obj, viz, file, where string) er
 		if b, ok := v.(bool); ok {
 			panel.Instant = &b
 		}
+	}
+	if v, ok := raw.mapping("sort"); ok {
+		panel.SortBy = sortKey(str(v, "by"), flag(v, "desc"))
 	}
 	if v := str(raw, "note"); v != "" {
 		panel.Note = v

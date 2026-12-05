@@ -59,7 +59,7 @@ func TestCommandHelpBeginsWithExperimental(t *testing.T) {
 	assert.Regexp(t, `^Experimental:`, out)
 }
 
-func TestCommandDashboardsProvidesExactlyBuildValidateAndImport(t *testing.T) {
+func TestCommandDashboardsProvidesExactlyBuildExtractValidateAndImport(t *testing.T) {
 	t.Parallel()
 
 	cmd := NewObservabilityCommand()
@@ -67,7 +67,7 @@ func TestCommandDashboardsProvidesExactlyBuildValidateAndImport(t *testing.T) {
 	for _, c := range cmd.Commands() {
 		direct = append(direct, c.Name())
 	}
-	assert.Equal(t, []string{"dashboards"}, direct, "the observability group defines no build, validate or import directly")
+	assert.Equal(t, []string{"dashboards"}, direct, "the observability group defines no build, extract, validate or import directly")
 
 	dashboards, _, err := cmd.Find([]string{"dashboards"})
 	require.NoError(t, err)
@@ -75,9 +75,9 @@ func TestCommandDashboardsProvidesExactlyBuildValidateAndImport(t *testing.T) {
 	for _, c := range dashboards.Commands() {
 		names = append(names, c.Name())
 	}
-	assert.ElementsMatch(t, []string{"build", "validate", "import"}, names)
+	assert.ElementsMatch(t, []string{"build", "extract", "validate", "import"}, names)
 
-	for _, verb := range []string{"build", "validate", "import"} {
+	for _, verb := range []string{"build", "extract", "validate", "import"} {
 		code, _, _ := runObservability(t, verb)
 		assert.Equal(t, 2, code, "unscoped %s is a usage error", verb)
 	}
@@ -88,7 +88,7 @@ func TestCommandDashboardsProvidesExactlyBuildValidateAndImport(t *testing.T) {
 func TestCommandUsageErrorsExitTwoAndEveryDashboardsCommandTakesDefinitions(t *testing.T) {
 	t.Parallel()
 
-	for _, args := range [][]string{{"dashboards", "validate", "--bogus"}, {"dashboards", "build", "--force"}, {"dashboards", "import", "--token", "x"}} {
+	for _, args := range [][]string{{"dashboards", "validate", "--bogus"}, {"dashboards", "build", "--force"}, {"dashboards", "extract"}, {"dashboards", "import", "--token", "x"}} {
 		code, _, _ := runObservability(t, args...)
 		assert.Equal(t, 2, code, "%v", args)
 	}

@@ -521,7 +521,7 @@ func TestEverySchemaFieldIsDeclaredAndVice(t *testing.T) {
 	// The hand-written checks and the schemas must name the same fields, or a field would be
 	// accepted by one and rejected by the other.
 	assert.ElementsMatch(t, []string{"title", "viz", "slis", "at", "w", "h", "link", "targets", "columns", "unit", "decimals", "min", "max", "stack",
-		"thresholds", "threshold_base", "text_mode", "mappings", "transformations", "overrides", "instant", "filters", "note", "tier", "question"}, panelKeys)
+		"thresholds", "threshold_base", "text_mode", "mappings", "transformations", "overrides", "instant", "filters", "note", "tier", "question", "sort"}, panelKeys)
 	assert.ElementsMatch(t, []string{"uid", "title", "description", "tier", "tags", "variables", "filters", "window", "panels", "sections"}, dashboardKeys)
 
 	raw, err := grafana.Files.ReadFile("schemas/dashboards.schema.json")

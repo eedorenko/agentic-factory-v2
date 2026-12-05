@@ -40,7 +40,10 @@ METRICS-PROPOSAL.md              upstream metric gaps (G1-G4)
 
 Edit a definition, then run `gh aw observability dashboards build`. The Go tests
 (`go test ./pkg/cli/observability/`) fail if the committed JSON or alert rules are stale, and
-`dashboards build --check` does the same in CI. The command is implemented in Go
+`dashboards build --check` does the same in CI. To capture an edit made in the Grafana UI, export
+the dashboard JSON and run `dashboards extract --from <file|dir>`: it writes `slis.yaml` and
+`dashboards.yaml` (PromQL as literal targets; template calls and SLI derivation are not recovered,
+see `extract --help` for the limits). The command is implemented in Go
 (`pkg/cli/observability/`, registered by `pkg/cli/observability_command.go`) and is experimental
 (spec section 8).
 
@@ -49,6 +52,7 @@ Edit a definition, then run `gh aw observability dashboards build`. The Go tests
 ```
 gh aw observability dashboards build [--definitions <dir>] [--output <dir>] [--check]
 gh aw observability dashboards build --init-definitions <dir> [--force]
+gh aw observability dashboards extract --from <dir|file> [--output <dir>] [--definitions <dir>] [--force]
 gh aw observability dashboards validate [--definitions <dir>] [--json]
 GRAFANA_TOKEN=... gh aw observability dashboards import --url <url> --datasource-uid <uid> \
   [--folder <title>] [--definitions <dir>] [--from <dir>] [--dry-run] [--verify] [--allow-insecure-http]

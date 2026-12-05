@@ -56,14 +56,15 @@ against their JSON Schemas, expands the PromQL templates and writes one Grafana 
 definition plus a Prometheus rule file. It needs no compiled workflow, repository checkout or
 GitHub authentication. Only import needs network access.
 
-Every command accepts --definitions <dir> (default: the embedded definition set).
+Every command accepts --definitions <dir> (default: the embedded definition set); for extract it
+names the base definitions.
 Exit codes: 0 success, 1 validation, build or import failure, 2 usage error.`,
 		Annotations: map[string]string{experimentalNoticeAnnotation: "true"},
 		Args:        cobra.ArbitraryArgs,
 		RunE:        groupRunE,
 	}
 	cmd.SetFlagErrorFunc(observabilityFlagError)
-	cmd.AddCommand(newObservabilityBuildCommand(), newObservabilityValidateCommand(), newObservabilityImportCommand())
+	cmd.AddCommand(newObservabilityBuildCommand(), newObservabilityExtractCommand(), newObservabilityValidateCommand(), newObservabilityImportCommand())
 	return cmd
 }
 
@@ -172,6 +173,50 @@ a starting point for customisation, then exits.`,
 	cmd.Flags().BoolVar(&opts.Check, "check", false, "Write nothing; exit 1 if a generated file differs, is missing or is unexpected")
 	cmd.Flags().StringVar(&opts.InitDefinitions, "init-definitions", "", "Write the embedded slis.yaml and dashboards.yaml into this directory, then exit")
 	cmd.Flags().BoolVar(&opts.Force, "force", false, "With --init-definitions, overwrite existing files")
+	return cmd
+}
+
+func newObservabilityExtractCommand() *cobra.Command {
+	var opts observability.ExtractOptions
+	cmd := &cobra.Command{
+		Use:   "extract",
+		Short: "Experimental: turn Grafana dashboard JSON back into definitions",
+		Long: `Experimental: turn Grafana dashboard JSON back into definitions (the reverse of build).
+
+Reads dashboard JSON from --from (one file, or a directory of *.json files such as the dashboards/
+directory that build writes) and writes slis.yaml and dashboards.yaml into --output. Use it after
+editing a dashboard in the Grafana UI, so the change is captured in source control. Nothing is
+written when the result is not a valid definition set, and existing files are not overwritten
+without --force.
+
+Limits (this is a lossy direction):
+  - PromQL is written as literal targets. Template calls and SLI derivation are not recovered, so
+    extracted panels no longer follow later changes to slis.yaml.
+  - slis.yaml is copied from the base definitions (--definitions, default the embedded set). SLI
+    queries, SLOs and alerts cannot be recovered from dashboards. SLI links come from panel descriptions.
+  - A dashboard that extract writes replaces the base dashboard with the same uid; the base
+    dashboards that were not extracted are kept.
+  - Features the definition format cannot express (other panel types, custom variables, panels
+    without queries, time range, refresh) are reported as warnings on standard error and dropped.
+    Panel ids are renumbered.
+  - The dashboard tier is taken from a tier tag, else from the uid.
+
+For dashboards written by build, build, extract and build again gives identical JSON.`,
+		Example: `  ` + string(constants.CLIExtensionPrefix) + ` observability dashboards extract --from ./observability/grafana --output ./my-definitions
+  ` + string(constants.CLIExtensionPrefix) + ` observability dashboards extract --from ./exported/my-dashboard.json --output ./my-definitions --force`,
+		Args:        cobra.NoArgs,
+		Annotations: map[string]string{experimentalNoticeAnnotation: "true"},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			printExperimentalNotice(cmd)
+			code, err := observability.Extract(observabilityIO(cmd), opts)
+			return exitWith(cmd, code, err)
+		},
+	}
+	cmd.SetFlagErrorFunc(observabilityFlagError)
+	cmd.Flags().StringVar(&opts.From, "from", "", "Dashboard JSON file, or a directory of *.json files (or holding a dashboards/ subdirectory) (required)")
+	cmd.Flags().StringVar(&opts.Output, "output", "", "Directory for slis.yaml and dashboards.yaml (default: "+observability.DefaultExtractOutput+")")
+	cmd.Flags().StringVar(&opts.Definitions, "definitions", "", "Base definitions: the source of slis.yaml and of the dashboards that are not extracted (default: the embedded set)")
+	cmd.Flags().BoolVar(&opts.Force, "force", false, "Overwrite existing files in --output")
 	return cmd
 }
 
