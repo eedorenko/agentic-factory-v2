@@ -346,14 +346,17 @@ func mappingOf(o obj, key string) obj {
 }
 
 // tier guesses the dashboard tier, which Grafana JSON does not carry: a tier word among the tags,
-// else the factor scan dashboards and the drilldown by uid.
+// else the glance and drilldown dashboards by uid; every other dashboard is a scan dashboard.
 func (x *extractor) tier(uid string, tags []string) string {
 	for _, t := range tags {
 		if contains(dashboardTier, t) {
 			return t
 		}
 	}
-	if uid == drilldownUID {
+	switch uid {
+	case glanceUID:
+		return "glance"
+	case drilldownUID:
 		return "commit"
 	}
 	return "scan"

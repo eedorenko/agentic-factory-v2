@@ -101,6 +101,29 @@ func TestExtractCapturesAnEditMadeInTheGrafanaUI(t *testing.T) {
 	assert.Contains(t, readFileString(t, filepath.Join(built, "dashboards", "gh-aw-slo-overview.json")), `"title": "Availability (edited in the UI)"`)
 }
 
+func TestExtractInfersTheGlanceAndCommitTiersFromTheUidWhenTheTierTagIsMissing(t *testing.T) {
+	t.Parallel()
+
+	from := writeDashboards(t, func(name, text string) string {
+		switch name {
+		case "gh-aw-slo-overview.json":
+			require.Contains(t, text, "\"slo\",\n    \"glance\"")
+			return strings.Replace(text, "\"slo\",\n    \"glance\"", "\"slo\"", 1)
+		case "gh-aw-workflow-drilldown.json":
+			require.Contains(t, text, "\"commit\"")
+			return strings.Replace(text, "\"commit\"", "\"drilldown\"", 1)
+		}
+		return text
+	})
+	out := t.TempDir()
+	r := runExtract(t, ExtractOptions{From: from, Output: out})
+	require.Equal(t, ExitOK, r.code, r.err)
+
+	yaml := readFileString(t, filepath.Join(out, "dashboards.yaml"))
+	assert.Contains(t, yaml, "tier: glance")
+	assert.Contains(t, yaml, "tier: commit")
+}
+
 func TestExtractFromASingleFileKeepsTheOtherDashboardsOfTheBase(t *testing.T) {
 	t.Parallel()
 

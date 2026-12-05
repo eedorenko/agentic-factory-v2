@@ -142,6 +142,7 @@ const (
 	definitionsFile = "slis.yaml"
 	dashboardsFile  = "dashboards.yaml"
 	drilldownUID    = "gh-aw-workflow-drilldown"
+	glanceUID       = "gh-aw-slo-overview"
 )
 
 // Variables are the dashboard variables a definition may list.
