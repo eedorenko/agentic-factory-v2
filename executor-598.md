@@ -2,28 +2,28 @@
 
 issue: #598
 branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics
-pr: #608 (b24fa116 rename + bfc728e1 extract, pushed run 54)
-phase: verification (both owner CLI changes done; awaiting owner Go run + k3d + sign-off)
-checkpoint: dormant. On next trigger: read owner/reviewer feedback on bfc728e1 (extract). If owner reports cobra-level failures (observability_command_test.go not runnable in my harness), fix them. Then merge flow once APPROVED review exists.
-runs: 54
+pr: #608 (head 5a14011b; build rename done; extract NOT on branch)
+phase: blocked (push of extract rejected)
+checkpoint: dormant/blocked. bfc728e1 (extract) was never published and is lost (not in any ref; harness in /tmp is gone). Do NOT redo extract until the owner resolves the push block (workflow-scope check on branch history: commits 8cab316d, c6f5987a touch .github/workflows/** and are not in main). Reviewer instruction: do not touch .github/workflows to get around it; report and stop.
+runs: 55
 
 # Understanding
 
-- Go code: contrib/gh-aw/pkg/cli/observability/ (commands.go Build/Validate/Import; extract.go Extract + extractor; ordered_json.go parseOrderedJSON; yaml_writer.go marshalYAML; dashboards.go panel decode incl. new `sort` field; render.go; definitions.go; value.go obj/kv/marshalIndent). cobra in pkg/cli/observability_command.go (newObservabilityExtractCommand).
-- extract: --from file|dir (dir: dashboards/*.json then *.json), --output dir (else stdout dashboards.yaml), --definitions (slis.yaml copied; factors for link mapping), --force. Literal PromQL targets, explicit at/w/h relative to section start, desc parsed "question [Tier X]\nSLI: ..\nnote". Validates via LoadDefinitions before writing.
-- Spec: section 8.6 extract, OBS-045, T-OBS-043..045, layout moved to 8.7, changelog 0.3.0 entry. Schema: panel `sort` {by, desc}.
-- OFFLINE TEST HARNESS (works!): /tmp/gh-aw/agent/harness recreated each run: copy pkg/cli/observability + observability/grafana + specs + actions/setup/js/otlp_metrics.cjs + pkg/cli/observability_command_test.go into mod/; stub pkg/constants (CLIExtensionPrefix, FilePermPublic, DirPermPublic) and pkg/logger (New, Printf); stub modules via go.mod replace: yaml.v3 (Node decoder via python3 PyYAML compose script), santhosh-tekuri/jsonschema/v6 (python jsonschema Draft7), testify assert/require (reflect-based). Run: GOFLAGS=-mod=mod GOPROXY=off GOTOOLCHAIN=local go test ./pkg/cli/observability/. Only known artifact failure: TestDashboardRejects.../variable (python enum msg wording). Cobra layer NOT testable (no cobra stub).
-- Runner: Go 1.26.11, proxy blocked, no mod cache.
+- Go code: contrib/gh-aw/pkg/cli/observability/ (commands.go, dashboards.go, definitions.go, render.go, schema.go, templates.go, value.go, yaml.go, grafana_client.go) + cobra in pkg/cli/observability_command.go.
+- extract design (from run 54, to redo): --from file|dir, --output dir (else stdout), --definitions copies slis.yaml, --force; literal PromQL targets, explicit positions, panel `sort` {by,desc} field; spec 8.6/OBS-045/T-OBS-043..045; round trip build->extract->build over 7 goldens.
+- Offline harness idea (rebuild if needed): stub yaml.v3/jsonschema/testify/cobra-less; Go 1.26 on runner (1.27.4 required), no mod cache, proxy blocked.
 
 # Decisions
 
-- Single-file --from with no --output -> stdout (owner's suggestion; default chosen, no answer received).
-- slis.yaml copied unchanged from --definitions (cannot invert).
-- Added panel `sort` field (needed for derived table round trip); README header already mentioned `sort`.
-- Did not commit recompiled lock files.
+- Single-file --from no --output -> stdout; slis.yaml copied from --definitions.
+- Not touching .github/workflows to bypass push block.
+
+# Failed approaches
+
+- Run 54 push_to_pull_request_branch skipped: branch history has workflow changes needing 'workflows' scope. Retrying same push is pointless.
 
 # Run log
 
-- Run 54 (01:2x): implemented extract + tests (all pass in harness incl. round trip of 7 goldens byte-identical); pushed bfc728e1.
+- Run 55: confirmed extract not on branch/lost; reported blocker, no code changed.
+- Run 54: implemented extract, push skipped (lost).
 - Run 53: rename generate->build (b24fa116).
-- Run 52: reviewer Lows fixed.
