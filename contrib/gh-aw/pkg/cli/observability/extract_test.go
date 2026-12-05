@@ -120,8 +120,8 @@ func TestExtractInfersTheGlanceAndCommitTiersFromTheUidWhenTheTierTagIsMissing(t
 	require.Equal(t, ExitOK, r.code, r.err)
 
 	yaml := readFileString(t, filepath.Join(out, "dashboards.yaml"))
-	assert.Contains(t, yaml, "tier: glance")
-	assert.Contains(t, yaml, "tier: commit")
+	assert.Contains(t, yaml, `tier: "glance"`)
+	assert.Contains(t, yaml, `tier: "commit"`)
 }
 
 func TestExtractFromASingleFileKeepsTheOtherDashboardsOfTheBase(t *testing.T) {
