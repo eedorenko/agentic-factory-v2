@@ -17,7 +17,7 @@ sidebar:
 
 ## Abstract
 
-This specification defines how GitHub Agentic Workflows (gh-aw) operators observe a fleet of agentic workflows with Grafana. Observability has two dimensions: measuring and monitoring, done with metrics, and troubleshooting, done with logs and traces. This specification covers the first dimension only. It defines a declarative data model, in two YAML files with published JSON Schemas, for service level indicators (SLIs), service level objectives (SLOs), dashboards and alert rules. It also defines the processing model that turns those files into importable Grafana dashboard JSON and Prometheus alert rules, and the three-tier dashboard structure (glance, scan, commit) that the generator produces. It defines the experimental `gh aw observability dashboards` command group (`generate`, `validate`, `import`) that runs the processing model and publishes the result to Grafana.
+This specification defines how GitHub Agentic Workflows (gh-aw) operators observe a fleet of agentic workflows with Grafana. Observability has two dimensions: measuring and monitoring, done with metrics, and troubleshooting, done with logs and traces. This specification covers the first dimension only. It defines a declarative data model, in two YAML files with published JSON Schemas, for service level indicators (SLIs), service level objectives (SLOs), dashboards and alert rules. It also defines the processing model that turns those files into importable Grafana dashboard JSON and Prometheus alert rules, and the three-tier dashboard structure (glance, scan, commit) that the generator produces. It defines the experimental `gh aw observability dashboards` command group (`build`, `validate`, `import`) that runs the processing model and publishes the result to Grafana.
 
 Dashboards start from what the consumers of gh-aw workflows expect (happiness factors) rather than from the list of available metrics. Every panel traces to a happiness factor, an SLI and an SLO. The source metrics are those emitted by gh-aw as OpenTelemetry metrics (`specs/otel-observability-spec.md`) and exported to Prometheus.
 
@@ -552,7 +552,7 @@ The extension has no Node.js dependency: the processing model is implemented in 
 
 ### 9.1 Definitions Are Data
 
-The generator MUST treat both YAML files as data. It MUST NOT evaluate, `eval` or import code from them, and it MUST NOT perform network access. Template functions are a fixed vocabulary implemented by the generator; a definition cannot add one. This keeps a contributed definition file reviewable as configuration rather than as a program. `generate`, `validate` and `import --dry-run` perform no network access.
+The generator MUST treat both YAML files as data. It MUST NOT evaluate, `eval` or import code from them, and it MUST NOT perform network access. Template functions are a fixed vocabulary implemented by the generator; a definition cannot add one. This keeps a contributed definition file reviewable as configuration rather than as a program. `build`, `validate` and `import --dry-run` perform no network access.
 
 - **OBS-027**: The generator MUST NOT execute code from definition files and MUST NOT access the network. Of the command's subcommands only `import` MAY access the network, and only as OBS-041 allows.
 
