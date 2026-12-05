@@ -200,6 +200,8 @@ Limits (this is a lossy direction):
     without queries, time range, refresh) are reported as warnings on standard error and dropped.
     Panel ids are renumbered.
   - The dashboard tier is taken from a tier tag, else from the uid.
+  - A dashboard must have at least one panel before its first row. A dashboard that starts with a
+    row is rejected, because the definition format needs a leading panel list.
 
 For dashboards written by build, build, extract and build again gives identical JSON.`,
 		Example: `  ` + string(constants.CLIExtensionPrefix) + ` observability dashboards extract --from ./observability/grafana --output ./my-definitions
