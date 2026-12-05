@@ -38,23 +38,23 @@ tools/seed-metrics.mjs           SYNTHETIC data server for trying the dashboards
 METRICS-PROPOSAL.md              upstream metric gaps (G1-G4)
 ```
 
-Edit a definition, then run `gh aw observability dashboards generate`. The Go tests
+Edit a definition, then run `gh aw observability dashboards build`. The Go tests
 (`go test ./pkg/cli/observability/`) fail if the committed JSON or alert rules are stale, and
-`dashboards generate --check` does the same in CI. The command is implemented in Go
+`dashboards build --check` does the same in CI. The command is implemented in Go
 (`pkg/cli/observability/`, registered by `pkg/cli/observability_command.go`) and is experimental
 (spec section 8).
 
 ## Command line
 
 ```
-gh aw observability dashboards generate [--definitions <dir>] [--output <dir>] [--check]
-gh aw observability dashboards generate --init-definitions <dir> [--force]
+gh aw observability dashboards build [--definitions <dir>] [--output <dir>] [--check]
+gh aw observability dashboards build --init-definitions <dir> [--force]
 gh aw observability dashboards validate [--definitions <dir>] [--json]
 GRAFANA_TOKEN=... gh aw observability dashboards import --url <url> --datasource-uid <uid> \
   [--folder <title>] [--definitions <dir>] [--from <dir>] [--dry-run] [--verify] [--allow-insecure-http]
 ```
 
-Exit codes: 0 success, 1 validation, generation or import failure, 2 usage error. Every run prints an
+Exit codes: 0 success, 1 validation, build or import failure, 2 usage error. Every run prints an
 `Experimental:` notice on stderr. `--output` defaults to `./observability/grafana`, resolved against the working directory (run from `contrib/gh-aw/` to update the committed files). The Grafana token is read from
 `GRAFANA_TOKEN` only; `--url` and `--datasource-uid` default to `GRAFANA_URL` and `PROM_DS_UID`.
 

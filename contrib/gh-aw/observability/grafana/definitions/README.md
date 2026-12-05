@@ -9,7 +9,7 @@ Declarative input for the dashboard generator. Nothing here is code.
 
 The metric and label name map (a collector-mapping fix is one line there) is `metricDefs` and the `label*` constants in `pkg/cli/observability/templates.go`.
 
-`gh aw observability dashboards generate` reads the two YAML files and writes
+`gh aw observability dashboards build` reads the two YAML files and writes
 `dashboards/*.json` and `alerts/alerts.rules.yml`. Structure: `../schemas/slis.schema.json` and `../schemas/dashboards.schema.json` (JSON Schema Draft-07; point an editor's YAML language server at them for completion. The prototype loader validates the definition files against them; the Go `validate` command will too). Field-by-field description: the header of each YAML file and
 section 4 of `specs/grafana-dashboards-spec.md`.
 
@@ -67,6 +67,6 @@ the offending SLI or panel.
 
 - A new SLI: add an entry to `slis.yaml`, then list it on its factor's scan dashboard in `dashboards.yaml`
   (a `table` or `timeseries` panel with `slis: [ID]`). Thresholds, SLO lines and alerts follow from the entry.
-- A new panel: add it to `dashboards.yaml` with `targets`. Run `gh aw observability dashboards generate`.
+- A new panel: add it to `dashboards.yaml` with `targets`. Run `gh aw observability dashboards build`.
 - A new template function: add it to `pkg/cli/observability/templates.go`, document it in the table above, and add a unit test
   in `pkg/cli/observability/definitions_test.go` (a test fails when a function is undocumented).

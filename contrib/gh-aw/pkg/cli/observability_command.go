@@ -29,7 +29,7 @@ Topics:
 
 This command group is experimental. Flags, output formats, exit codes and the definition
 schema may change in any release without notice.`,
-		Example: `  ` + string(constants.CLIExtensionPrefix) + ` observability dashboards generate
+		Example: `  ` + string(constants.CLIExtensionPrefix) + ` observability dashboards build
   ` + string(constants.CLIExtensionPrefix) + ` observability dashboards validate`,
 		Annotations: map[string]string{experimentalNoticeAnnotation: "true"},
 		// Accept any args so groupRunE reports unknown subcommands (exit 2) whether or not the group has a parent;
@@ -57,13 +57,13 @@ definition plus a Prometheus rule file. It needs no compiled workflow, repositor
 GitHub authentication. Only import needs network access.
 
 Every command accepts --definitions <dir> (default: the embedded definition set).
-Exit codes: 0 success, 1 validation, generation or import failure, 2 usage error.`,
+Exit codes: 0 success, 1 validation, build or import failure, 2 usage error.`,
 		Annotations: map[string]string{experimentalNoticeAnnotation: "true"},
 		Args:        cobra.ArbitraryArgs,
 		RunE:        groupRunE,
 	}
 	cmd.SetFlagErrorFunc(observabilityFlagError)
-	cmd.AddCommand(newObservabilityGenerateCommand(), newObservabilityValidateCommand(), newObservabilityImportCommand())
+	cmd.AddCommand(newObservabilityBuildCommand(), newObservabilityValidateCommand(), newObservabilityImportCommand())
 	return cmd
 }
 
@@ -141,10 +141,10 @@ func observabilityFlagError(cmd *cobra.Command, err error) error {
 	return &ExitCodeError{Code: observability.ExitUsage}
 }
 
-func newObservabilityGenerateCommand() *cobra.Command {
-	var opts observability.GenerateOptions
+func newObservabilityBuildCommand() *cobra.Command {
+	var opts observability.BuildOptions
 	cmd := &cobra.Command{
-		Use:   "generate",
+		Use:   "build",
 		Short: "Experimental: build dashboards and alert rules from definitions",
 		Long: `Experimental: build dashboards and alert rules from definitions.
 
@@ -154,15 +154,15 @@ writes nothing and exits 1 if a generated file differs, is missing or is unexpec
 
 With --init-definitions it writes the embedded slis.yaml and dashboards.yaml into a directory as
 a starting point for customisation, then exits.`,
-		Example: `  ` + string(constants.CLIExtensionPrefix) + ` observability dashboards generate
-  ` + string(constants.CLIExtensionPrefix) + ` observability dashboards generate --output ./out --check
-  ` + string(constants.CLIExtensionPrefix) + ` observability dashboards generate --init-definitions ./my-definitions`,
+		Example: `  ` + string(constants.CLIExtensionPrefix) + ` observability dashboards build
+  ` + string(constants.CLIExtensionPrefix) + ` observability dashboards build --output ./out --check
+  ` + string(constants.CLIExtensionPrefix) + ` observability dashboards build --init-definitions ./my-definitions`,
 		Args:        cobra.NoArgs,
 		Annotations: map[string]string{experimentalNoticeAnnotation: "true"},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			printExperimentalNotice(cmd)
 			opts.InitRequested = cmd.Flags().Changed("init-definitions")
-			code, err := observability.Generate(observabilityIO(cmd), opts)
+			code, err := observability.Build(observabilityIO(cmd), opts)
 			return exitWith(cmd, code, err)
 		},
 	}

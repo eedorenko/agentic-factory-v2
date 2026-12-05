@@ -58,7 +58,7 @@ func (p flatPanel) options() map[string]any {
 
 func renderAll(t *testing.T, defs *Definitions) []renderedDashboard {
 	t.Helper()
-	outputs, err := defs.Generate()
+	outputs, err := defs.Build()
 	require.NoError(t, err)
 	var out []renderedDashboard
 	for i, dash := range defs.Dashboards {
@@ -109,7 +109,7 @@ func TestCommittedDashboardJSONIsFresh(t *testing.T) {
 	t.Parallel()
 
 	defs := embeddedDefinitions(t)
-	outputs, err := defs.Generate()
+	outputs, err := defs.Build()
 	require.NoError(t, err)
 
 	entries, err := os.ReadDir(filepath.Join(goldenDir, "dashboards"))
@@ -131,7 +131,7 @@ func TestCommittedDashboardJSONIsFresh(t *testing.T) {
 	for _, o := range outputs {
 		want, err := os.ReadFile(filepath.Join(goldenDir, filepath.FromSlash(o.Path)))
 		require.NoError(t, err, o.Path)
-		assert.Equal(t, string(want), o.Content, "%s is stale; run gh aw observability dashboards generate", o.Path)
+		assert.Equal(t, string(want), o.Content, "%s is stale; run gh aw observability dashboards build", o.Path)
 	}
 }
 
@@ -139,9 +139,9 @@ func TestGeneratorOutputIsDeterministic(t *testing.T) {
 	t.Parallel()
 
 	defs := embeddedDefinitions(t)
-	first, err := defs.Generate()
+	first, err := defs.Build()
 	require.NoError(t, err)
-	second, err := embeddedDefinitions(t).Generate()
+	second, err := embeddedDefinitions(t).Build()
 	require.NoError(t, err)
 	assert.Equal(t, first, second)
 }
@@ -713,7 +713,7 @@ func TestCommittedAlertRulesAreFresh(t *testing.T) {
 	require.NoError(t, err)
 	want, err := os.ReadFile(filepath.Join(goldenDir, "alerts", "alerts.rules.yml"))
 	require.NoError(t, err)
-	assert.Equal(t, string(want), rules, "alerts.rules.yml is stale; run gh aw observability dashboards generate")
+	assert.Equal(t, string(want), rules, "alerts.rules.yml is stale; run gh aw observability dashboards build")
 }
 
 // ---------------------------------------------------------------- JSON encoding

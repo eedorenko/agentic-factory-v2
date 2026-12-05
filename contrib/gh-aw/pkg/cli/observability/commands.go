@@ -94,10 +94,10 @@ func reportError(c IO, err error) {
 	c.errf("%s", err.Error())
 }
 
-// ---------------------------------------------------------------- generate
+// ---------------------------------------------------------------- build
 
-// GenerateOptions are the flags of `generate`.
-type GenerateOptions struct {
+// BuildOptions are the flags of `build`.
+type BuildOptions struct {
 	Definitions     string
 	Output          string
 	Check           bool
@@ -106,8 +106,8 @@ type GenerateOptions struct {
 	Force           bool
 }
 
-// Generate builds dashboards and alert rules, checks them, or writes the starter definitions.
-func Generate(c IO, o GenerateOptions) (int, error) {
+// Build builds dashboards and alert rules, checks them, or writes the starter definitions.
+func Build(c IO, o BuildOptions) (int, error) {
 	if o.InitRequested {
 		if o.Definitions != "" || o.Output != "" || o.Check {
 			return ExitUsage, usagef("--init-definitions cannot be combined with --definitions, --output or --check")
@@ -126,9 +126,9 @@ func Generate(c IO, o GenerateOptions) (int, error) {
 		reportError(c, err)
 		return ExitFailure, nil
 	}
-	outputs, err := defs.Generate()
+	outputs, err := defs.Build()
 	if err != nil {
-		c.errf("generate failed: %s", err)
+		c.errf("build failed: %s", err)
 		return ExitFailure, nil
 	}
 	log.Printf("Generated %d files from %d SLIs and %d dashboards", len(outputs), len(defs.SLIs), len(defs.Dashboards))
@@ -139,11 +139,11 @@ func Generate(c IO, o GenerateOptions) (int, error) {
 	for _, out := range outputs {
 		file := filepath.Join(outDir, filepath.FromSlash(out.Path))
 		if err := os.MkdirAll(filepath.Dir(file), constants.DirPermPublic); err != nil {
-			c.errf("generate failed: %s", err)
+			c.errf("build failed: %s", err)
 			return ExitFailure, nil
 		}
 		if err := os.WriteFile(file, []byte(out.Content), constants.FilePermPublic); err != nil {
-			c.errf("generate failed: %s", err)
+			c.errf("build failed: %s", err)
 			return ExitFailure, nil
 		}
 		c.outf("wrote %s", out.Path)
@@ -197,7 +197,7 @@ func checkOutputs(c IO, outDir string, outputs []Output) (int, error) {
 		for _, p := range problems {
 			c.errf("%s", p)
 		}
-		c.errf("Run `%s observability dashboards generate` to regenerate.", constants.CLIExtensionPrefix)
+		c.errf("Run `%s observability dashboards build` to regenerate.", constants.CLIExtensionPrefix)
 		return ExitFailure, nil
 	}
 	c.outf("dashboards and alerts are up to date")
@@ -221,17 +221,17 @@ func initDefinitions(c IO, dir string, force bool) (int, error) {
 		return ExitFailure, nil
 	}
 	if err := os.MkdirAll(target, constants.DirPermPublic); err != nil {
-		c.errf("generate failed: %s", err)
+		c.errf("build failed: %s", err)
 		return ExitFailure, nil
 	}
 	for _, name := range definitionFiles {
 		data, err := grafana.Files.ReadFile("definitions/" + name)
 		if err != nil {
-			c.errf("generate failed: %s", err)
+			c.errf("build failed: %s", err)
 			return ExitFailure, nil
 		}
 		if err := os.WriteFile(filepath.Join(target, name), data, constants.FilePermPublic); err != nil {
-			c.errf("generate failed: %s", err)
+			c.errf("build failed: %s", err)
 			return ExitFailure, nil
 		}
 		c.outf("wrote %s", filepath.Join(dir, name))
@@ -346,7 +346,7 @@ func dashboardsToImport(c IO, o ImportOptions) ([]ImportedDashboard, error) {
 	if err != nil {
 		return nil, err
 	}
-	outputs, err := defs.Generate()
+	outputs, err := defs.Build()
 	if err != nil {
 		return nil, err
 	}

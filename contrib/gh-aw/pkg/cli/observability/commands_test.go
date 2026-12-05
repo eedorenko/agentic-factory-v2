@@ -140,10 +140,10 @@ func testIO(t *testing.T, env map[string]string) (IO, *bytes.Buffer, *bytes.Buff
 	}, &out, &errBuf
 }
 
-func runGenerate(t *testing.T, o GenerateOptions) result {
+func runBuild(t *testing.T, o BuildOptions) result {
 	t.Helper()
 	c, out, errBuf := testIO(t, nil)
-	code, err := Generate(c, o)
+	code, err := Build(c, o)
 	return finish(code, err, out, errBuf)
 }
 
@@ -220,15 +220,15 @@ func badDefinitions(t *testing.T) string {
 	return customDefinitions(t, definitionsFile, "dir: max", "dir: up")
 }
 
-// ---------------------------------------------------------------- generate (T-OBS-031 to 035)
+// ---------------------------------------------------------------- build (T-OBS-031 to 035)
 
-func TestGenerateExitCodesAreZeroOnSuccessOneOnFailureTwoOnUsageError(t *testing.T) {
+func TestBuildExitCodesAreZeroOnSuccessOneOnFailureTwoOnUsageError(t *testing.T) {
 	t.Parallel()
 
 	assert.Equal(t, ExitOK, runValidate(t, ValidateOptions{}).code)
 	assert.Equal(t, ExitFailure, runValidate(t, ValidateOptions{Definitions: badDefinitions(t)}).code)
-	assert.Equal(t, ExitFailure, runGenerate(t, GenerateOptions{Definitions: badDefinitions(t), Output: t.TempDir()}).code)
-	assert.Equal(t, ExitUsage, runGenerate(t, GenerateOptions{Force: true}).code)
+	assert.Equal(t, ExitFailure, runBuild(t, BuildOptions{Definitions: badDefinitions(t), Output: t.TempDir()}).code)
+	assert.Equal(t, ExitUsage, runBuild(t, BuildOptions{Force: true}).code)
 	assert.Equal(t, ExitFailure, runValidate(t, ValidateOptions{Definitions: filepath.Join(t.TempDir(), "missing")}).code)
 }
 
@@ -237,30 +237,30 @@ func TestEverySubcommandAcceptsDefinitionsAndTheDefaultIsTheEmbeddedSet(t *testi
 
 	dir := customDefinitions(t, definitionsFile, "unit: percentunit", "unit: percentunit")
 	assert.Equal(t, ExitOK, runValidate(t, ValidateOptions{Definitions: dir}).code)
-	assert.Equal(t, ExitOK, runGenerate(t, GenerateOptions{Definitions: dir, Output: t.TempDir()}).code)
+	assert.Equal(t, ExitOK, runBuild(t, BuildOptions{Definitions: dir, Output: t.TempDir()}).code)
 	assert.Equal(t, ExitOK, runImport(t, nil, ImportOptions{Definitions: dir, DryRun: true}).code)
 	embedded := runImport(t, nil, ImportOptions{DryRun: true})
 	assert.Len(t, strings.Split(strings.TrimSpace(embedded.out), "\n"), 7)
 }
 
-func TestGenerateOutputEqualsTheCommittedGoldenFilesAndCheckAgrees(t *testing.T) {
+func TestBuildOutputEqualsTheCommittedGoldenFilesAndCheckAgrees(t *testing.T) {
 	t.Parallel()
 
 	out := t.TempDir()
-	require.Equal(t, ExitOK, runGenerate(t, GenerateOptions{Output: out}).code)
+	require.Equal(t, ExitOK, runBuild(t, BuildOptions{Output: out}).code)
 	assert.Equal(t, snapshot(t, goldenSubset(t)), snapshot(t, out))
 
 	golden, err := filepath.Abs(goldenDir)
 	require.NoError(t, err)
-	check := runGenerate(t, GenerateOptions{Check: true, Output: golden})
+	check := runBuild(t, BuildOptions{Check: true, Output: golden})
 	assert.Equal(t, ExitOK, check.code, check.err)
 }
 
-func TestGenerateDefaultOutputIsResolvedAgainstTheWorkingDirectory(t *testing.T) {
+func TestBuildDefaultOutputIsResolvedAgainstTheWorkingDirectory(t *testing.T) {
 	t.Parallel()
 
 	c, _, errBuf := testIO(t, nil)
-	code, err := Generate(c, GenerateOptions{})
+	code, err := Build(c, BuildOptions{})
 	require.NoError(t, err)
 	require.Equal(t, ExitOK, code, errBuf.String())
 	assert.FileExists(t, filepath.Join(c.Env.Cwd, "observability", "grafana", "alerts", "alerts.rules.yml"))
@@ -287,50 +287,50 @@ func goldenSubset(t *testing.T) string {
 	return dir
 }
 
-func TestGenerateValidatesBeforeWritingAndWritesNothingOnFailure(t *testing.T) {
+func TestBuildValidatesBeforeWritingAndWritesNothingOnFailure(t *testing.T) {
 	t.Parallel()
 
 	out := t.TempDir()
-	r := runGenerate(t, GenerateOptions{Definitions: badDefinitions(t), Output: out})
+	r := runBuild(t, BuildOptions{Definitions: badDefinitions(t), Output: out})
 	assert.Equal(t, ExitFailure, r.code)
 	assert.Empty(t, snapshot(t, out))
 }
 
-func TestGenerateWritesOnlyItsOwnFilesAndDeletesNothing(t *testing.T) {
+func TestBuildWritesOnlyItsOwnFilesAndDeletesNothing(t *testing.T) {
 	t.Parallel()
 
 	out := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(out, "dashboards"), 0o750))
 	require.NoError(t, os.WriteFile(filepath.Join(out, "dashboards", "mine.json"), []byte("{}"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(out, "notes.txt"), []byte("keep"), 0o600))
-	require.Equal(t, ExitOK, runGenerate(t, GenerateOptions{Output: out}).code)
+	require.Equal(t, ExitOK, runBuild(t, BuildOptions{Output: out}).code)
 	files := snapshot(t, out)
 	assert.Equal(t, "{}", files["dashboards/mine.json"])
 	assert.Equal(t, "keep", files["notes.txt"])
 
 	before := snapshot(t, out)
-	check := runGenerate(t, GenerateOptions{Check: true, Output: out})
+	check := runBuild(t, BuildOptions{Check: true, Output: out})
 	assert.Equal(t, ExitFailure, check.code)
 	assert.Contains(t, check.err, "UNEXPECTED: dashboards/mine.json")
 	assert.Equal(t, before, snapshot(t, out), "--check writes nothing")
 
 	empty := t.TempDir()
-	missing := runGenerate(t, GenerateOptions{Check: true, Output: empty})
+	missing := runBuild(t, BuildOptions{Check: true, Output: empty})
 	assert.Equal(t, ExitFailure, missing.code)
 	assert.Contains(t, missing.err, "MISSING: dashboards/gh-aw-slo-overview.json")
 	assert.Empty(t, snapshot(t, empty))
 }
 
-func TestGenerateCheckReportsAStaleFile(t *testing.T) {
+func TestBuildCheckReportsAStaleFile(t *testing.T) {
 	t.Parallel()
 
 	out := t.TempDir()
-	require.Equal(t, ExitOK, runGenerate(t, GenerateOptions{Output: out}).code)
+	require.Equal(t, ExitOK, runBuild(t, BuildOptions{Output: out}).code)
 	file := filepath.Join(out, "alerts", "alerts.rules.yml")
 	data, err := os.ReadFile(file)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(file, append(data, []byte("# edited\n")...), 0o600))
-	check := runGenerate(t, GenerateOptions{Check: true, Output: out})
+	check := runBuild(t, BuildOptions{Check: true, Output: out})
 	assert.Equal(t, ExitFailure, check.code)
 	assert.Contains(t, check.err, "STALE: alerts/alerts.rules.yml")
 }
@@ -339,7 +339,7 @@ func TestInitDefinitionsWritesOnlyTwoFilesAndNeverOverwritesWithoutForce(t *test
 	t.Parallel()
 
 	dir := filepath.Join(t.TempDir(), "defs")
-	require.Equal(t, ExitOK, runGenerate(t, GenerateOptions{InitRequested: true, InitDefinitions: dir}).code)
+	require.Equal(t, ExitOK, runBuild(t, BuildOptions{InitRequested: true, InitDefinitions: dir}).code)
 	entries, err := os.ReadDir(dir)
 	require.NoError(t, err)
 	var names []string
@@ -349,19 +349,19 @@ func TestInitDefinitionsWritesOnlyTwoFilesAndNeverOverwritesWithoutForce(t *test
 	assert.Equal(t, []string{"dashboards.yaml", "slis.yaml"}, names)
 
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "slis.yaml"), []byte("mine"), 0o600))
-	assert.Equal(t, ExitFailure, runGenerate(t, GenerateOptions{InitRequested: true, InitDefinitions: dir}).code)
+	assert.Equal(t, ExitFailure, runBuild(t, BuildOptions{InitRequested: true, InitDefinitions: dir}).code)
 	got, err := os.ReadFile(filepath.Join(dir, "slis.yaml"))
 	require.NoError(t, err)
 	assert.Equal(t, "mine", string(got))
 
-	require.Equal(t, ExitOK, runGenerate(t, GenerateOptions{InitRequested: true, InitDefinitions: dir, Force: true}).code)
+	require.Equal(t, ExitOK, runBuild(t, BuildOptions{InitRequested: true, InitDefinitions: dir, Force: true}).code)
 	want, err := grafana.Files.ReadFile("definitions/slis.yaml")
 	require.NoError(t, err)
 	got, err = os.ReadFile(filepath.Join(dir, "slis.yaml"))
 	require.NoError(t, err)
 	assert.Equal(t, string(want), string(got))
 
-	assert.Equal(t, ExitUsage, runGenerate(t, GenerateOptions{InitRequested: true, InitDefinitions: dir, Check: true}).code)
+	assert.Equal(t, ExitUsage, runBuild(t, BuildOptions{InitRequested: true, InitDefinitions: dir, Check: true}).code)
 }
 
 // ---------------------------------------------------------------- validate (T-OBS-036)
@@ -486,7 +486,7 @@ func TestImportReadsGrafanaTokenFromTheEnvironmentOnlyAndNeverPrintsIt(t *testin
 	assert.Regexp(t, `FAILED +gh-aw / SLO Cost efficiency`, failing.out)
 }
 
-func TestImportValidatesAndGeneratesBeforeTheFirstRequest(t *testing.T) {
+func TestImportValidatesAndBuildsBeforeTheFirstRequest(t *testing.T) {
 	t.Parallel()
 
 	g := newFakeGrafana(t, "", false)

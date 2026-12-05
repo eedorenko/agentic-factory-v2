@@ -36,7 +36,7 @@ func runObservability(t *testing.T, args ...string) (code int, stdout, stderr st
 func TestCommandPrintsTheExperimentalNoticeOnStderrNeverOnStdout(t *testing.T) {
 	t.Parallel()
 
-	for _, args := range [][]string{{"dashboards", "validate"}, {"dashboards", "generate", "--check", "--output", t.TempDir()}, {"dashboards", "import", "--dry-run"}, {"dashboards"}, {"dashboards", "nope"}} {
+	for _, args := range [][]string{{"dashboards", "validate"}, {"dashboards", "build", "--check", "--output", t.TempDir()}, {"dashboards", "import", "--dry-run"}, {"dashboards"}, {"dashboards", "nope"}} {
 		_, out, errText := runObservability(t, args...)
 		assert.Regexp(t, `(?m)^Experimental: gh aw observability`, errText, "%v", args)
 		assert.NotContains(t, out, "Experimental: gh aw observability", "%v wrote the notice to stdout", args)
@@ -54,12 +54,12 @@ func TestCommandHelpBeginsWithExperimental(t *testing.T) {
 	for _, sub := range dashboards.Commands() {
 		assert.Regexp(t, `^Experimental:`, sub.Short, sub.Name())
 	}
-	code, out, _ := runObservability(t, "dashboards", "generate", "--help")
+	code, out, _ := runObservability(t, "dashboards", "build", "--help")
 	assert.Equal(t, 0, code)
 	assert.Regexp(t, `^Experimental:`, out)
 }
 
-func TestCommandDashboardsProvidesExactlyGenerateValidateAndImport(t *testing.T) {
+func TestCommandDashboardsProvidesExactlyBuildValidateAndImport(t *testing.T) {
 	t.Parallel()
 
 	cmd := NewObservabilityCommand()
@@ -67,7 +67,7 @@ func TestCommandDashboardsProvidesExactlyGenerateValidateAndImport(t *testing.T)
 	for _, c := range cmd.Commands() {
 		direct = append(direct, c.Name())
 	}
-	assert.Equal(t, []string{"dashboards"}, direct, "the observability group defines no generate, validate or import directly")
+	assert.Equal(t, []string{"dashboards"}, direct, "the observability group defines no build, validate or import directly")
 
 	dashboards, _, err := cmd.Find([]string{"dashboards"})
 	require.NoError(t, err)
@@ -75,9 +75,9 @@ func TestCommandDashboardsProvidesExactlyGenerateValidateAndImport(t *testing.T)
 	for _, c := range dashboards.Commands() {
 		names = append(names, c.Name())
 	}
-	assert.ElementsMatch(t, []string{"generate", "validate", "import"}, names)
+	assert.ElementsMatch(t, []string{"build", "validate", "import"}, names)
 
-	for _, verb := range []string{"generate", "validate", "import"} {
+	for _, verb := range []string{"build", "validate", "import"} {
 		code, _, _ := runObservability(t, verb)
 		assert.Equal(t, 2, code, "unscoped %s is a usage error", verb)
 	}
@@ -88,7 +88,7 @@ func TestCommandDashboardsProvidesExactlyGenerateValidateAndImport(t *testing.T)
 func TestCommandUsageErrorsExitTwoAndEveryDashboardsCommandTakesDefinitions(t *testing.T) {
 	t.Parallel()
 
-	for _, args := range [][]string{{"dashboards", "validate", "--bogus"}, {"dashboards", "generate", "--force"}, {"dashboards", "import", "--token", "x"}} {
+	for _, args := range [][]string{{"dashboards", "validate", "--bogus"}, {"dashboards", "build", "--force"}, {"dashboards", "import", "--token", "x"}} {
 		code, _, _ := runObservability(t, args...)
 		assert.Equal(t, 2, code, "%v", args)
 	}

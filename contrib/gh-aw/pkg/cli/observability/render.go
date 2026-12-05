@@ -332,8 +332,8 @@ type Output struct {
 	Content string
 }
 
-// Generate renders every dashboard and the alert rule file, in a fixed order.
-func (d *Definitions) Generate() ([]Output, error) {
+// Build renders every dashboard and the alert rule file, in a fixed order.
+func (d *Definitions) Build() ([]Output, error) {
 	var outputs []Output
 	for _, dash := range d.Dashboards {
 		built, err := BuildDashboard(dash)
