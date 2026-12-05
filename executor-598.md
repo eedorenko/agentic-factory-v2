@@ -4,7 +4,7 @@ issue: #598
 branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics
 pr: #608 (head 35bfaa2e local, pushed via safe-output run 55: extract)
 phase: verification (extract implemented; awaiting owner Go run + k3d + sign-off)
-checkpoint: wait for owner Go build/test on branch tip (35bfaa2e) + k3d `import --verify` + sign-off; reviewer re-review of extract. Fix any compile/test failures reported. Merge only on owner "approved, merge" (complex label: reviewer posts COMMENT only).
+checkpoint: (run 56: PR body updated) wait for owner Go build/test on branch tip (35bfaa2e) + k3d `import --verify` + sign-off; reviewer re-review of extract. Fix any compile/test failures reported. Merge only on owner "approved, merge" (complex label: reviewer posts COMMENT only).
 runs: 56
 
 # Understanding
@@ -28,7 +28,7 @@ runs: 56
 
 # Run log
 
-- Run 56 (03:03): status check on 35bfaa2e; no new comments/reviews since extract push; no change, dormant.
+- Run 56 (03:03): reviewer Low on 35bfaa2e (stale PR body) fixed via update_pull_request: extract listed, gate -> 35bfaa2e. No code change.
 - Run 55 (02:00): implemented extract + spec/README/changeset; pushed 35bfaa2e.
 - Run 54 (01:30): fixed reviewer MEDIUM/LOW on b24fa116 (5a14011b, body).
 - Run 53 (00:13): rename generate->build (b24fa116).
