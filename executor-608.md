@@ -3,8 +3,8 @@
 issue: #608 (PR; branch executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics; linked issue #598)
 pr: 608
 phase: verification (awaiting owner Go run + re-review)
-checkpoint: Run 11: reviewer 2 LOWs on aa794292 fixed: glanceUID const + tier() switch in extract.go, new test TestExtractInfersTheGlanceAndCommitTiers..., spec 8.2.1 sentence (commit f018f90e), PR body updated. Await reviewer re-check, owner Go 1.27.4 build/test + k3d import --verify, then APPROVED review; merge only on APPROVED. Executor cannot compile Go.
-runs: 11
+checkpoint: Run 12: reviewer MEDIUM on f018f90e fixed (test asserts quoted tier: "glance"/"commit"; commit c37b6a57). Await reviewer re-check, owner Go 1.27.4 build/test + k3d import --verify, then APPROVED review; merge only on APPROVED. Executor cannot compile Go.
+runs: 12
 
 # Understanding
 
@@ -18,7 +18,7 @@ runs: 11
 
 # Run log
 
+- Run 12: quoted-YAML assertion fix in extract_test.go, pushed c37b6a57. YAML writer quotes all strings (writeJSONString) - assert quoted form.
 - Run 11: glance tier-by-uid fix + test + PR body, pushed f018f90e.
 - Run 10: documented leading-row limit (help + spec), pushed aa794292.
 - Run 9: status check on 80d533de; no change.
-- Run 8: status check; no change.
