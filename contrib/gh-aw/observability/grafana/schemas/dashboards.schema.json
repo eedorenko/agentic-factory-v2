@@ -125,7 +125,7 @@
         "overrides": { "description": "Grafana field overrides, passed through.", "type": "array", "items": { "type": "object" } },
         "instant": { "type": "boolean" },
         "sort": {
-          "description": "Table sort: the column display name and the direction.",
+          "description": "Table sort: the column display name and the direction. Only applied to table panels; ignored on other viz types.",
           "type": "object",
           "required": ["by"],
           "additionalProperties": false,
