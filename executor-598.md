@@ -2,10 +2,10 @@
 
 issue: #598
 branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics
-pr: #608 (head c60c8f36 + my rename commit b24fa116 pushed via safe-output, run 53)
+pr: #608 (head b24fa116 + spec wording fix 5a14011b pushed via safe-output, run 54; PR body refreshed)
 phase: implementation (owner steering: rename + extract)
 checkpoint: implement `extract` (owner comment 2026-12-05 00:07). Rename generate->build is DONE (b24fa116). Next: add `gh aw observability dashboards extract` (--from <dir|file>, --output <dir>), reverse of build; round-trip test build->extract->build identical JSON; start with subset (panel structure, variables, SLI refs; PromQL as literals); document limits in help text; add OBS req + T-OBS test row + checklist row in spec (spec_test enforces ids sequential, matrix test names must exist in test sources); update OBS-033 to include `extract`, tests TestCommandDashboardsProvidesExactly... name, README, changelog.
-runs: 53
+runs: 54
 
 # Understanding
 
@@ -28,6 +28,7 @@ runs: 53
 
 # Run log
 
+- Run 54 (01:30): reviewer on b24fa116: Medium PR body + 2 Low spec lines (generate->build). Fixed all (5a14011b, body replaced). extract still pending (needs owner go-ahead on compile limits; next checkpoint).
 - Run 53 (00:13): owner asked rename generate->build + new extract. Did rename (b24fa116, pushed). extract deferred to next run.
 - Run 52 (23:55): fixed reviewer Lows (exit 2 via parent root; PR body path).
 - Run 51 (23:45): owner pasted go build/test OK. Rewrote PR body.
