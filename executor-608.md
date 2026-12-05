@@ -3,8 +3,8 @@
 issue: #608 (PR; branch executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics; linked issue #598)
 pr: 608
 phase: verification (awaiting re-review of spec v0.2.0 merge)
-checkpoint: Run 10 (head c60c8f36): reviewer 00:32Z COMMENT, 0 findings; no code change; dormant (no @executor). Prior: Run 9 (head 80d533de). Reviewer (22:41Z) accepted PR-body Go verification gate as resolving the Low. Await owner Go 1.27.4 build/test run + k3d check + APPROVED review; merge only on APPROVED. Executor cannot compile Go (1.26.11 vs 1.27.4).
-runs: 10
+checkpoint: Run 9 (head 80d533de, Go port of CLI; Node prototype removed): no code change. Reviewer (22:41Z) accepted PR-body Go verification gate as resolving the Low. Await owner Go 1.27.4 build/test run + k3d check + APPROVED review; merge only on APPROVED. Executor cannot compile Go (1.26.11 vs 1.27.4).
+runs: 9
 
 # Understanding
 
@@ -16,7 +16,6 @@ runs: 10
 
 # Run log
 
-- Run 10: status check on c60c8f36; reviewer 0 findings; no change; waiting on owner Go run + k3d + sign-off.
 - Run 9: status check on 80d533de; reviewer says no action; no change.
 - Run 8: status check on c6f5987a; body already fixed; no change.
 - Run 7: fixed reviewer MEDIUM on 9a21c9f (Commit row wording); 176 tests, --check clean.
