@@ -1,0 +1,141 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/github/gh-aw/schemas/dashboards.schema.json",
+  "title": "gh-aw Observability Dashboard Definitions",
+  "description": "JSON Schema for dashboards.yaml: dashboards, panels and sections (specs/grafana-dashboards-spec.md, section 4.2). References that need the other file (SLI ids, factor dashboards, unique uids) and template expansion are checked by the validator.",
+  "version": "1.0.0",
+  "type": "object",
+  "required": ["dashboards"],
+  "additionalProperties": false,
+  "properties": {
+    "dashboards": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/dashboard" }
+    }
+  },
+  "definitions": {
+    "variableName": {
+      "type": "string",
+      "enum": ["workflow", "job", "engine", "model", "result", "slo_window", "gh_repo", "price_in", "price_out", "price_cache_read", "price_cache_write"]
+    },
+    "filterVariable": {
+      "type": "string",
+      "enum": ["workflow", "job", "engine", "model", "result"]
+    },
+    "dashboard": {
+      "type": "object",
+      "required": ["uid", "title", "description", "tier", "variables", "panels"],
+      "additionalProperties": false,
+      "properties": {
+        "uid": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$" },
+        "title": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "tier": { "type": "string", "enum": ["glance", "scan", "commit"] },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "variables": { "type": "array", "items": { "$ref": "#/definitions/variableName" } },
+        "filters": {
+          "description": "Variables whose label=~\"$variable\" matcher is added to every series.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/filterVariable" }
+        },
+        "window": { "description": "Default window of template calls that name none.", "type": "string", "minLength": 1 },
+        "panels": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/panel" } },
+        "sections": { "type": "array", "items": { "$ref": "#/definitions/section" } }
+      }
+    },
+    "section": {
+      "description": "A titled, optionally collapsed row after the panels.",
+      "type": "object",
+      "required": ["title", "panels"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "collapsed": { "type": "boolean" },
+        "panels": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/panel" } }
+      }
+    },
+    "panel": {
+      "type": "object",
+      "required": ["viz"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "description": "Optional for panels derived from an SLI.", "type": "string", "minLength": 1 },
+        "question": { "description": "The question the panel answers; derived for SLI panels.", "type": "string", "minLength": 1 },
+        "viz": { "type": "string", "enum": ["stat", "table", "timeseries", "heatmap", "bargauge", "piechart"] },
+        "slis": { "description": "SLI ids the panel traces to.", "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[A-Z][0-9]+$" } },
+        "at": {
+          "type": "object",
+          "required": ["x", "y"],
+          "additionalProperties": false,
+          "properties": {
+            "x": { "type": "integer", "minimum": 0, "maximum": 23 },
+            "y": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "w": { "type": "integer", "minimum": 1, "maximum": 24 },
+        "h": { "type": "integer", "minimum": 1 },
+        "link": { "description": "actions, or a factor key whose scan dashboard to open.", "type": "string", "minLength": 1 },
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["expr"],
+            "additionalProperties": false,
+            "properties": {
+              "expr": { "type": "string", "minLength": 1 },
+              "legend": { "type": "string" }
+            }
+          }
+        },
+        "columns": {
+          "description": "Extra table columns.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "expr"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "expr": { "type": "string", "minLength": 1 },
+              "unit": { "type": "string" }
+            }
+          }
+        },
+        "unit": { "type": "string" },
+        "decimals": { "type": "integer", "minimum": 0 },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "stack": { "type": "boolean" },
+        "thresholds": {
+          "description": "Pairs of [value, colour].",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": [{ "type": "number" }, { "type": "string" }]
+          }
+        },
+        "threshold_base": { "type": "string" },
+        "text_mode": { "type": "string", "enum": ["auto", "value", "value_and_name", "name", "none"] },
+        "mappings": { "description": "Grafana value mappings, passed through.", "type": "array", "items": { "type": "object" } },
+        "transformations": { "description": "Grafana transformations, passed through.", "type": "array", "items": { "type": "object" } },
+        "overrides": { "description": "Grafana field overrides, passed through.", "type": "array", "items": { "type": "object" } },
+        "instant": { "type": "boolean" },
+        "sort": {
+          "description": "Table sort: the column display name and the direction. Only applied to table panels; ignored on other viz types.",
+          "type": "object",
+          "required": ["by"],
+          "additionalProperties": false,
+          "properties": { "by": { "type": "string", "minLength": 1 }, "desc": { "type": "boolean" } }
+        },
+        "filters": { "type": "array", "items": { "$ref": "#/definitions/filterVariable" } },
+        "note": { "type": "string" },
+        "tier": { "description": "Metric tier: A is emitted today, B is not yet.", "type": "string", "enum": ["A", "B"] }
+      },
+      "anyOf": [{ "required": ["targets"] }, { "required": ["slis"] }]
+    }
+  }
+}

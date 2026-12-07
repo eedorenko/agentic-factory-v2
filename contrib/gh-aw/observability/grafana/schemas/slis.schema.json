@@ -1,0 +1,84 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/github/gh-aw/schemas/slis.schema.json",
+  "title": "gh-aw Observability SLI Definitions",
+  "description": "JSON Schema for slis.yaml: happiness factors, SLIs, SLOs and alert rules (specs/grafana-dashboards-spec.md, section 4.1). Cross-field rules that JSON Schema cannot express (amber beyond the SLO, unique ids, template expansion) are checked by the validator.",
+  "version": "1.0.0",
+  "type": "object",
+  "required": ["factors", "slis"],
+  "additionalProperties": false,
+  "properties": {
+    "factors": {
+      "description": "Happiness factors keyed by factor key (for example availability).",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/definitions/factor" }
+    },
+    "slis": {
+      "description": "Service level indicators.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/sli" }
+    }
+  },
+  "definitions": {
+    "factor": {
+      "type": "object",
+      "required": ["label", "happy", "dashboard"],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "description": "Display name of the factor.", "type": "string", "minLength": 1 },
+        "happy": { "description": "What the consumers of the fleet expect, in plain language.", "type": "string", "minLength": 1 },
+        "dashboard": { "description": "uid of the factor's scan dashboard in dashboards.yaml.", "type": "string", "minLength": 1 }
+      }
+    },
+    "sli": {
+      "type": "object",
+      "required": ["id", "factor", "title", "definition", "unit", "expr"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "description": "One uppercase letter and a number, unique (for example A2).", "type": "string", "pattern": "^[A-Z][0-9]+$" },
+        "factor": { "description": "A key under factors.", "type": "string", "minLength": 1 },
+        "title": { "description": "Short name shown in tables and legends.", "type": "string", "minLength": 1 },
+        "definition": { "description": "One sentence: what the SLI measures.", "type": "string", "minLength": 1 },
+        "unit": { "description": "Grafana unit (percentunit, s, short, none).", "type": "string", "minLength": 1 },
+        "suffix": { "description": "Text appended to a none unit (for example the multiplication sign).", "type": "string" },
+        "decimals": { "description": "Fixed number of decimals.", "type": "integer", "minimum": 0 },
+        "dir": { "description": "min: higher is better (floor SLO). max: lower is better (ceiling SLO).", "type": "string", "enum": ["min", "max"] },
+        "slo": { "description": "The SLO threshold.", "type": "number" },
+        "amber": { "description": "Margin beyond the SLO before the value turns red.", "type": "number" },
+        "integer": { "description": "Count SLI: breached means at least 1 more than the SLO.", "type": "boolean" },
+        "informational": { "description": "No SLO; shown next to a related SLI.", "type": "boolean" },
+        "expr": { "description": "PromQL with {{template}} calls (section 5.2).", "type": "string", "minLength": 1 },
+        "alert": { "$ref": "#/definitions/alert" }
+      },
+      "if": {
+        "required": ["informational"],
+        "properties": { "informational": { "const": true } }
+      },
+      "then": {
+        "not": { "anyOf": [{ "required": ["dir"] }, { "required": ["slo"] }, { "required": ["amber"] }, { "required": ["alert"] }] }
+      },
+      "else": {
+        "required": ["dir", "slo"]
+      }
+    },
+    "alert": {
+      "description": "Alert rule, one per breached SLO.",
+      "type": "object",
+      "required": ["name", "for", "severity", "summary", "description"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "description": "Prometheus alert name; unique across the file.", "type": "string", "minLength": 1 },
+        "window": { "description": "Range the SLI is evaluated over in the rule (for example 6h).", "type": "string", "pattern": "^[0-9]+[smhdw]$" },
+        "for": { "description": "How long the condition must hold (for example 15m).", "type": "string", "pattern": "^[0-9]+[smhdw]$" },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "summary": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "min_jobs": { "description": "Quiet-fleet guard: do not fire below this many jobs in the window. Requires window.", "type": "number", "minimum": 0 },
+        "min_jobs_where": { "description": "Label matchers selecting which jobs are counted for min_jobs (for example job=agent).", "type": "string" }
+      },
+      "dependencies": { "min_jobs": ["window"] }
+    }
+  }
+}
