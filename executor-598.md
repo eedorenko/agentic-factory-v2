@@ -4,8 +4,8 @@ issue: #598
 branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics
 pr: #608 (head b2fec3c0)
 phase: verification (owner gates PASSED on b2fec3c0; awaiting explicit owner sign-off / APPROVED review)
-checkpoint: (run 58) owner reported go build/test + k3d import --verify (0 ERROR, 90 OK, 13 NO DATA) + round-trip identical on b2fec3c0. Dormant until owner says approve/merge or reviewer posts APPROVED. Then merge_pr (Run A), verify (Run B). Do not merge on COMMENT-only reviews.
-runs: 58
+checkpoint: (run 59) reviewer 21:39: wants `go test ./pkg/cli/ -run 'Observability|Command'` on b2fec3c confirmed; reviewer will NOT APPROVE while `complex`; merge needs owner's explicit approval (not a reviewer APPROVE). Asked owner for both. (run 58) owner reported go build/test + k3d import --verify (0 ERROR, 90 OK, 13 NO DATA) + round-trip identical on b2fec3c0. Dormant until owner says approve/merge or reviewer posts APPROVED. Then merge_pr (Run A), verify (Run B). Do not merge on COMMENT-only reviews.
+runs: 59
 
 # Understanding
 
@@ -28,6 +28,7 @@ runs: 58
 
 # Run log
 
+- Run 59 (21:45 Dec 7): reviewer flagged unrun ./pkg/cli command tests + no-APPROVE policy; asked owner for test result + explicit approve/merge; no code change.
 - Run 58 (21:20 Dec 7): owner gates passed on b2fec3c0; appended evidence to PR body; asked owner for explicit sign-off; no code change.
 - Run 57 (03:19): reviewer confirmed body fix, no new findings; head still 35bfaa2e. No code change; status comment without @executor (dormant until owner reports).
 - Run 56 (03:03): reviewer Low on 35bfaa2e (stale PR body) fixed via update_pull_request: extract listed, gate -> 35bfaa2e. No code change.
