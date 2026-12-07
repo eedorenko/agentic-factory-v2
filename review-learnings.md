@@ -1,31 +1,28 @@
-# Review learnings: eedorenko/agentic-factory-v2
+# Review learnings (cross-PR)
 
-## Factory workflow
-- In-scope PRs: label `automation`, title starts with `[Executor #N]`, branch `executor/<issue>-...`.
-- Out of scope and do-not-merge: `[fallback] [Executor ...]` and `[review] ...` PRs. Recommend closing them, not merging in place of the primary PR.
-- Before re-reviewing, check `get_reviews` for an `a-factory-bot` review at the current head SHA. If one exists and nothing new arrived, call noop.
-- Copilot review: call the `add_reviewer` tool with `copilot`, then post an `@reviewer` waiting comment. Copilot's reviews come from `copilot-pull-request-reviewer[bot]`.
-- Anti-loop: a-factory-bot comments without `@reviewer` must not trigger action. Our own status comments can wake us, so noop.
-- Complex PRs: COMMENT plus human sign-off. Risky PRs: never APPROVE without sign-off.
-- Merge gate: #608 merged without an APPROVED review from a-factory-bot. Watch for this pattern.
+Organized by topic. PR-specific state lives in comment memory, not here.
 
-## Access quirks
-- The MCP `get_diff` / PR diff can be blocked by integrity policy. Read the diff from the local checkout (`git diff base...head`) instead.
-- Large `get_reviews` / `get_comments` output is saved to a file. Parse it with python.
+## Repository conventions
 
-## Repo conventions (observability guide, quickstart)
-- `npm test` runs `node --test src/**/*.test.js` (76 tests at the time of review). It does not check dashboards.
-- Shell scripts: check with `bash -n` and `shellcheck`. The sandbox has no docker, so cluster scripts are never run end to end here.
-- Verified gh-aw OTel facts: metric names `gh_aw.job.duration` and `gen_ai.client.token.usage`; cache token types `input_cache_read` / `input_cache_write`; OTLP path `/v1/(signal)`; default protocol http/json; `GH_AW_OTEL_METRICS` literal `"true"` gate.
-- `gen_ai.invoke_agent.duration` is not emitted by gh-aw code (spec only).
-- Processor canonical type is `delta_to_cumulative`. `deltatocumulative` is a deprecated alias.
+- Executor PRs: title `[Executor #N] ...`, label `automation`, branch `executor/<issue>-<slug>`.
+- Fallback PRs are titled `[fallback] [Executor #N] ...` and duplicate the main PR. Recommend closing them, not merging them.
+- Executor fix-ups land as new commits on the same branch. Review only the delta (`git show <sha>`) unless the delta touches code paths that were not reviewed before.
+- Test command: `npm test` (`node --test src/**/*.test.js`).
+- `observability/` holds collector YAML and `quickstart.sh`. `docs/guides/` holds long-form guides.
 
-## Recurring executor mistakes
-- Docs claim the script validates something it does not (for example, the ngrok authtoken is checked up front).
-- Smoke-test examples without `--no-import` overwrite live Grafana dashboards.
-- Cleanup selectors that don't match resource labels (ServiceMonitor `release:` vs `app=`).
-- `2>&1 || true` masks errors.
-- Credentials passed on argv (ngrok `--basic-auth`) or printed to stdout.
-- Global state directories shared across clusters.
-- Docs citing unverifiable issue evidence (#609 "accepted" claim).
-- Sections that reference a toolkit on an unmerged branch (#608) and are presented as runnable.
+## Review heuristics
+
+- `complex` label: Tier 2, submit `COMMENT` and hand final sign-off to a human (per AGENTS.md routing).
+- Runnable snippets in docs that target live infrastructure: check for overwrite or destructive flags (for example, a Grafana import without `--no-import`).
+- Untested config values that the author flags (for example `max_stale`): treat as non-blocking Medium if the author acknowledges them. Human sign-off still needed.
+- Docs-only deltas: verify the claim against the commit patch; re-requesting Copilot is optional.
+
+## Tooling gotchas
+
+- The GitHub MCP integrity filter can block `get_review_comments` content and file reads on PR branches ("lower integrity than approved"). Review bodies and issue comments remain readable. When a thread's content is hidden, record it as unverified rather than assuming it is clean.
+- Large MCP results (>20 KB) are saved to a temp file. Parse them with python instead of re-fetching.
+- Self-trigger: only comments that contain `@reviewer` re-wake the reviewer. Executor comments without it, such as on closed PRs, are a noop.
+
+## Known false positives and accepted items
+
+- The quickstart prints the Grafana admin password and Basic-auth header, and passes the ngrok credential on argv. This is documented as evaluation-only (guide:57). Do not re-flag it as new.
