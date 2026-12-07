@@ -2,10 +2,10 @@
 
 issue: #598
 branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics
-pr: #608 (head 35bfaa2e local, pushed via safe-output run 55: extract)
-phase: verification (extract implemented; awaiting owner Go run + k3d + sign-off)
-checkpoint: (run 57: reviewer closed Low; nothing to do, dormant) wait for owner Go build/test on branch tip (35bfaa2e) + k3d `import --verify` + sign-off; reviewer re-review of extract. Fix any compile/test failures reported. Merge only on owner "approved, merge" (complex label: reviewer posts COMMENT only).
-runs: 57
+pr: #608 (head b2fec3c0)
+phase: verification (owner gates PASSED on b2fec3c0; awaiting explicit owner sign-off / APPROVED review)
+checkpoint: (run 58) owner reported go build/test + k3d import --verify (0 ERROR, 90 OK, 13 NO DATA) + round-trip identical on b2fec3c0. Dormant until owner says approve/merge or reviewer posts APPROVED. Then merge_pr (Run A), verify (Run B). Do not merge on COMMENT-only reviews.
+runs: 58
 
 # Understanding
 
@@ -28,6 +28,7 @@ runs: 57
 
 # Run log
 
+- Run 58 (21:20 Dec 7): owner gates passed on b2fec3c0; appended evidence to PR body; asked owner for explicit sign-off; no code change.
 - Run 57 (03:19): reviewer confirmed body fix, no new findings; head still 35bfaa2e. No code change; status comment without @executor (dormant until owner reports).
 - Run 56 (03:03): reviewer Low on 35bfaa2e (stale PR body) fixed via update_pull_request: extract listed, gate -> 35bfaa2e. No code change.
 - Run 55 (02:00): implemented extract + spec/README/changeset; pushed 35bfaa2e.
