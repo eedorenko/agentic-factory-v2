@@ -3,9 +3,9 @@
 issue: #598
 branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics
 pr: #608 (head b2fec3c0)
-phase: merge (owner said 'approved, merge' 23:11 Dec 7; merge_pr requested run 60)
-checkpoint: (run 60) merge_pr(608) requested after owner's explicit 'approved, merge' + ./pkg/cli tests result (2 env-only failures, pass in CI). RUN B: confirm PR #608 MERGED via pull_request_read; then update_project Testing -> post-merge validation (limited: no Go toolchain; run `npm test`, gofmt) -> Done. If not merged (conflict), fix and retry merge_pr.
-runs: 60
+phase: done (PR #608 merged 23:20 Dec 7; post-merge static validation passed run 61)
+checkpoint: none. Issue complete; board moved to Done. Only reopen if the owner reports post-merge Go test failures.
+runs: 61
 
 # Understanding
 
@@ -28,6 +28,7 @@ runs: 60
 
 # Run log
 
+- Run 61 (23:31 Dec 7): PR #608 confirmed MERGED (merge commit 0f36acf0). npm test 76/76, gofmt clean, 7 dashboard JSON parse. Board Testing -> Done. No Go toolchain, so go test not rerun.
 - Run 60 (23:20 Dec 7): owner approved merge; called merge_pr(608); self-trigger for Run B.
 - Run 59 (21:45 Dec 7): reviewer flagged unrun ./pkg/cli command tests + no-APPROVE policy; asked owner for test result + explicit approve/merge; no code change.
 - Run 58 (21:20 Dec 7): owner gates passed on b2fec3c0; appended evidence to PR body; asked owner for explicit sign-off; no code change.
