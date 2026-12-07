@@ -3,9 +3,9 @@
 issue: #598
 branch: executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics
 pr: #608 (head b2fec3c0)
-phase: verification (owner gates PASSED on b2fec3c0; awaiting explicit owner sign-off / APPROVED review)
-checkpoint: (run 59) reviewer 21:39: wants `go test ./pkg/cli/ -run 'Observability|Command'` on b2fec3c confirmed; reviewer will NOT APPROVE while `complex`; merge needs owner's explicit approval (not a reviewer APPROVE). Asked owner for both. (run 58) owner reported go build/test + k3d import --verify (0 ERROR, 90 OK, 13 NO DATA) + round-trip identical on b2fec3c0. Dormant until owner says approve/merge or reviewer posts APPROVED. Then merge_pr (Run A), verify (Run B). Do not merge on COMMENT-only reviews.
-runs: 59
+phase: merge (owner said 'approved, merge' 23:11 Dec 7; merge_pr requested run 60)
+checkpoint: (run 60) merge_pr(608) requested after owner's explicit 'approved, merge' + ./pkg/cli tests result (2 env-only failures, pass in CI). RUN B: confirm PR #608 MERGED via pull_request_read; then update_project Testing -> post-merge validation (limited: no Go toolchain; run `npm test`, gofmt) -> Done. If not merged (conflict), fix and retry merge_pr.
+runs: 60
 
 # Understanding
 
@@ -28,6 +28,7 @@ runs: 59
 
 # Run log
 
+- Run 60 (23:20 Dec 7): owner approved merge; called merge_pr(608); self-trigger for Run B.
 - Run 59 (21:45 Dec 7): reviewer flagged unrun ./pkg/cli command tests + no-APPROVE policy; asked owner for test result + explicit approve/merge; no code change.
 - Run 58 (21:20 Dec 7): owner gates passed on b2fec3c0; appended evidence to PR body; asked owner for explicit sign-off; no code change.
 - Run 57 (03:19): reviewer confirmed body fix, no new findings; head still 35bfaa2e. No code change; status comment without @executor (dormant until owner reports).
