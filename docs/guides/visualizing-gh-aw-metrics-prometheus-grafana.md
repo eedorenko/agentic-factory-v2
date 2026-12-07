@@ -37,7 +37,7 @@ flowchart LR
 
 ## Quickstart script
 
-`observability/quickstart.sh` runs the whole guide on a local, disposable cluster with one command. It needs `docker` (running), `kubectl`, `helm`, `jq`, `curl`, `k3d` or `kind`, and `ngrok` (unless you pass `--no-ngrok`), and it checks that these binaries are installed up front. ngrok also needs an authtoken (`ngrok config add-authtoken <token>`), which the script does not check up front: a missing token surfaces when the tunnel fails to start. It also needs the dashboard toolkit (`observability/grafana/`), which is on the #608 branch until it merges (see section 4).
+`observability/quickstart.sh` runs the whole guide on a local, disposable cluster with one command. It needs `docker` (running), `kubectl`, `helm`, `jq`, `curl`, `k3d` or `kind`, and `ngrok` (unless you pass `--no-ngrok`), and it checks that these binaries are installed up front. ngrok also needs an authtoken (`ngrok config add-authtoken <token>`), which the script does not check up front: a missing token surfaces when the tunnel fails to start. It also needs the dashboard toolkit in `contrib/gh-aw/observability/grafana/` (see section 4), so run it from a full checkout of this repository.
 
 ```bash
 observability/quickstart.sh            # create or update everything
@@ -162,7 +162,7 @@ gh-aw attaches `gh-aw.repository`, `gh-aw.engine.id`, `gh-aw.workflow.name`, `gi
 
 ## 4. Import the dashboards
 
-The dashboard toolkit lives under `observability/grafana/` in eedorenko/agentic-factory-v2#608. **It is not part of this branch**: until #608 merges, check out the `executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics` branch to follow this section and section 6. It provides seven dashboards organised **glance -> scan -> commit**:
+The dashboard toolkit lives under `contrib/gh-aw/observability/grafana/` (merged in eedorenko/agentic-factory-v2#608). Paths in the rest of this guide are relative to `contrib/gh-aw/`. It provides seven dashboards organised **glance -> scan -> commit**:
 
 | Tier | Dashboard | Question it answers |
 | --- | --- | --- |
@@ -175,7 +175,7 @@ Start at the overview. A telemetry-health banner and five gauges (one per factor
 To import:
 
 1. In Grafana, make sure a Prometheus data source points at the Prometheus that scrapes the collector. kube-prometheus-stack provisions one by default.
-2. Import each file in `observability/grafana/dashboards/` (**Dashboards > New > Import**), choosing the Prometheus data source for `$ds`. Import all seven: they link to each other by uid.
+2. Import each file in `observability/grafana/dashboards/` (**Dashboards > New > Import**), choosing the Prometheus data source for `$ds`, or run `GRAFANA_TOKEN=<token> gh aw observability dashboards import --url <grafana-url> --datasource-uid <uid>`, which also sets `$ds`. Import all seven: they link to each other by uid. Import overwrites dashboards that have the same uids (see the warning in section 6).
 3. Set the variables: `$gh_repo` (`owner/name`, for "open in GitHub Actions" links), `$slo_window` (default `7d`), and optionally `$price_in`, `$price_out`, `$price_cache_read`, `$price_cache_write` (USD per 1M tokens, default 0) for the estimated-cost panels.
 4. Optionally load `observability/grafana/alerts/alerts.rules.yml` as a Prometheus rule file (a `PrometheusRule` resource in kube-prometheus-stack).
 
@@ -203,7 +203,7 @@ The dashboards start from what people relying on the fleet expect ("happiness fa
 
 Gauge colours: green is comfortable, yellow is approaching the SLO, red is breached. Tile colours in scan tables use green (met), orange (inside the amber margin) and red (breached).
 
-**Tuning.** Every threshold, amber margin and PromQL expression lives in one table, `observability/grafana/definitions/slo.mjs`. Tiles, scan thresholds, SLO lines and alert rules are all generated from it, so change a number there and regenerate (section 6).
+**Tuning.** Every threshold, amber margin and PromQL expression lives in one table, `observability/grafana/definitions/slis.yaml`. Tiles, scan thresholds, SLO lines and alert rules are all generated from it, so change a number there and rebuild (section 6).
 
 **Alert rules.** `alerts.rules.yml` has one rule per breached SLO: `GhAwFleetSilent` (A1), `GhAwTimedOutJobs` (A2), `GhAwTelemetryBroken` (A4), `GhAwSlowAgentJobs` (R1), `GhAwHighFailureRate` (Q1), `GhAwHighIncompleteRate` (Q3) and `GhAwTokenBurnSpike` (C2). Ratio rules also require at least 5 jobs in the window so a quiet fleet does not page. Missing is not zero: ratios use `a / (b > 0)`, so a quiet fleet shows "No data" rather than 0%.
 
@@ -211,10 +211,10 @@ Gauge colours: green is comfortable, yellow is approaching the SLO, red is breac
 
 ## 6. Development workflow
 
-Run these from the repository root with Node.js, on a checkout that contains the dashboard toolkit (the #608 branch until it merges, see section 4). The commands below do not exist on a branch without `observability/grafana/`.
+Run these from `contrib/gh-aw/` in a full checkout of this repository. The dashboard commands are the experimental `gh aw observability dashboards` CLI (Go); the seeder and smoke test are zero-dependency Node.js scripts (Node 18+).
 
-- **Customize dashboards.** Edit `observability/grafana/definitions/*.mjs` (never the generated JSON), then `node observability/grafana/tools/generate.mjs`. `node observability/grafana/tools/generate.mjs --check` fails when the committed dashboards or alerts are stale.
-- **Tests.** `npm test` checks generated output freshness, SLI table coherence, panel traceability, schema rules and that every PromQL metric name is a known canonical series.
+- **Customize dashboards.** Edit `observability/grafana/definitions/*.yaml` (never the generated JSON), then run `gh aw observability dashboards build`. `dashboards build --check` fails when the committed dashboards or alerts are stale, and `dashboards validate` checks the definitions against their schemas.
+- **Tests.** `go test ./pkg/cli/observability/` fails when the committed dashboards or alert rules are stale and checks the definitions against the schemas. (The repository-root `npm test` does not cover the dashboards.)
 - **Synthetic data.** To try the dashboards without live runs, run `node observability/grafana/tools/seed-metrics.mjs [--port 9101]` and scrape `<host>:9101/metrics`. Do **not** add that scrape job to the Prometheus that serves your real SLOs and alerts: the dashboard and alert queries aggregate across all series and do not filter on the scrape `job` label, so synthetic runs and tokens would be counted as real. Use a separate, disposable Prometheus instance and a Grafana data source that points at it.
 - **Smoke test.** Against a live Grafana and Prometheus. Without `--no-import` the script imports the dashboards with their original uids and `overwrite: true`. Grafana uids are organisation-wide, so the "gh-aw (test)" folder does not isolate them: an import would overwrite and move any existing dashboards with those uids, including local customisations. Run the default import mode only against a disposable Grafana. Against a live installation, pass `--no-import` (it runs the queries against the dashboards already imported):
 
@@ -283,4 +283,4 @@ With `resource_constant_labels` you also get `gh_aw_repository`, `github_event_n
 - **Clean-cluster test (acceptance criterion).** Someone with cluster access must run sections 2 to 4 from scratch and record the result. Confirm the delta-to-cumulative processor name for the collector image used, the ServiceMonitor selector, and that the dashboards show data after a real run.
 - **`gen_ai.invoke_agent.duration`.** Confirm whether it appears in real Prometheus data (section 7, item 6).
 - **Quickstart script.** `observability/quickstart.sh` passed `bash -n` and `shellcheck`, but has not been run against a real cluster or ngrok account. Run it once on a clean machine and record the result.
-- **Dashboard toolkit.** Section 4 depends on eedorenko/agentic-factory-v2#608, which is still open.
+- **Dashboard toolkit.** Section 4 uses the toolkit merged in eedorenko/agentic-factory-v2#608. The quickstart reads it from `contrib/gh-aw/observability/grafana/` and has not been run against it on a real cluster.

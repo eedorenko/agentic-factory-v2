@@ -8,13 +8,13 @@
 #   observability/quickstart.sh --help
 #
 # Local state (pid files, logs, ngrok credentials) lives in ~/.gh-aw-quickstart/<cluster>.
-# Needs observability/grafana/ (dashboards and the synthetic seeder) next to this script. That
-# toolkit lives on the #608 branch until it merges. Bash 3.2 compatible (macOS and Linux).
+# Needs the dashboard toolkit (dashboards and the synthetic seeder) in contrib/gh-aw/observability/grafana/.
+# Override the location with GH_AW_GRAFANA_DIR. Bash 3.2 compatible (macOS and Linux).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COLLECTOR_MANIFEST="$SCRIPT_DIR/collector/otel-collector.yaml"
-GRAFANA_DIR="$SCRIPT_DIR/grafana"
+GRAFANA_DIR="${GH_AW_GRAFANA_DIR:-$SCRIPT_DIR/../contrib/gh-aw/observability/grafana}"
 SEEDER_FILE="$GRAFANA_DIR/tools/seed-metrics.mjs"
 
 CLUSTER="gh-aw-quickstart"
@@ -193,7 +193,7 @@ docker info >/dev/null 2>&1 || die "docker is installed but the daemon is not ru
 
 [ -f "$COLLECTOR_MANIFEST" ] || die "missing $COLLECTOR_MANIFEST"
 if [ ! -d "$GRAFANA_DIR/dashboards" ] || { [ "$DO_SEED" = 1 ] && [ ! -f "$SEEDER_FILE" ]; }; then
-  die "dashboards and seeder not found under $GRAFANA_DIR. That toolkit lives on the #608 branch (executor/598-design-grafana-dashboards-for-gh-aw-otel-metrics) until it merges; check it out together with this script."
+  die "dashboards and seeder not found under $GRAFANA_DIR. Run this script from a full checkout (the toolkit is contrib/gh-aw/observability/grafana/) or set GH_AW_GRAFANA_DIR."
 fi
 ok "all tools and files present"
 
