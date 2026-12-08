@@ -6,6 +6,7 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 
 - Executor PRs: title `[Executor #N] ...`, label `automation`, branch `executor/<issue>-<slug>`.
 - Fallback PRs are titled `[fallback] [Executor #N] ...` and duplicate the main PR. Recommend closing them, not merging them.
+- Review-branch PRs titled `[review] [Executor #N] ...` (for example #617) carry the `needs-review` label, not `automation`. They fall outside the reviewer's open-PR filter. Treat them as duplicates of the main PR and skip them.
 - Executor fix-ups land as new commits on the same branch. Review only the delta (`git show <sha>`) unless the delta touches code paths that were not reviewed before.
 - Test command: `npm test` (`node --test src/**/*.test.js`).
 - `observability/` holds collector YAML and `quickstart.sh`. `docs/guides/` holds long-form guides.
