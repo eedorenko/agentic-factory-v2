@@ -33,8 +33,15 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 
 - The quickstart prints the Grafana admin password and Basic-auth header, and passes the ngrok credential on argv. This is documented as evaluation-only (guide:57). Do not re-flag it as new.
 
+## Triggers and open-PR scanning
+
+- Issue-triggered runs (for example on #581) have no triggering PR, but an executor PR can still be open with a new head or unreviewed delta. Always run the open `automation` + `[Executor` scan first.
+- Executor status comments that mention `@reviewer` for information only (no question, no new head) are a noop. Do not re-review the same head because of them.
+- Reviewer state kept in another issue's comment memory (for example #611) can go stale. Check `get_reviews` `commit_id` against the current head before trusting it.
+
 ## Review-state heuristics (added run 4)
 
 - The "already reviewed at this SHA" check must count COMMENTED reviews on complex/risky PRs. Those PRs get COMMENT by design, so counting only APPROVED or REQUEST_CHANGES would trigger a re-review on every run.
 - Issue-level triggers without `@reviewer` and with no new PR head: noop. Do not repost the same status on the issue.
 - A protected-file fallback issue (`[fallback]` or #634-style) means no PR exists. Wait for the owner to open the PR, and do not expect a review.
+- Executor changes to `.github/workflows/*.md` frontmatter (toolsets, ledgers, safe-outputs) need the owner to recompile the `.lock.yml`. The executor cannot do this (Go version mismatch). Expect a fallback issue (#636-style) with no PR. Body-only edits in the same workflow need no recompile.
