@@ -39,8 +39,6 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Issue-triggered runs (for example on #581) have no triggering PR, but an executor PR can still be open with a new head or unreviewed delta. Always run the open `automation` + `[Executor` scan first.
 - Executor status comments that mention `@reviewer` for information only (no question, no new head) are a noop. Do not re-review the same head because of them.
 - Reviewer state kept in another issue's comment memory (for example #611) can go stale. Check `get_reviews` `commit_id` against the current head before trusting it.
-- Prototypes on a fork (for example eedorenko/gh-aw#1 for issue #73) are outside this repo's `automation` + `[Executor` scan. Do not review them unless asked. Issue-level executor status posts about them are noops.
-- Dormant complex PRs (for example #614): once a COMMENTED review covers the current head, a status-only issue comment is a noop. Compare `commit_id` to head before re-reviewing.
 
 ## Review-state heuristics (added run 4)
 
