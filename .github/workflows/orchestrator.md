@@ -127,6 +127,12 @@ safe-outputs:
             gh api repos/${{ github.repository }}/dispatches \
               -f event_type=orchestrator-heartbeat
 
+observability:
+  otlp:
+    endpoint: ${{ vars.GH_AW_AZURE_MONITOR_OTLP_ENDPOINT }}
+    headers:
+      Authorization: ${{ secrets.GH_AW_AZURE_MONITOR_OTLP_AUTH }}
+
 timeout-minutes: 15
 ---
 
