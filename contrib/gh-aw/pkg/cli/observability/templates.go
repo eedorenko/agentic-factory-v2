@@ -27,24 +27,25 @@ type metricDef struct {
 	filter string // built-in label matcher, for example a token type
 }
 
-// metricDefs is the one name map: Prometheus names as produced by the OTLP to Prometheus mapping
-// (dots become `_`, unit suffixes are appended, counters get `_total`). A collector-mapping fix is
-// a one-line change here. The order is the order of the Appendix A.1 listing.
+// metricDefs is the one name map: OTLP names as emitted by gh-aw (dots preserved, no unit
+// suffixes, no _total). Dashboards use native histogram functions and {__name__="..."} selectors
+// so the same build works with Azure Monitor Workspace and Prometheus 3.x (UTF-8 metrics).
+// The order is the order of the Appendix A.1 listing.
 var metricDefs = []metricDef{
-	{"jobDuration", "gh_aw_job_duration_seconds", "histogram", "A", ""},
-	{"jobErrors", "gh_aw_job_errors_total", "counter", "A", ""},
-	{"agentTurns", "gh_aw_agent_turns", "histogram", "A", ""},
-	{"agentDuration", "gen_ai_invoke_agent_duration_seconds", "histogram", "A", ""},
-	{"toolCalls", "gh_aw_tool_calls_total", "counter", "A", ""},
-	{"outputItems", "gh_aw_workflow_output_items_total", "counter", "A", ""},
-	{"tokensInput", "gen_ai_client_token_usage_total", "counter", "A", `gen_ai_token_type="input"`},
-	{"tokensOutput", "gen_ai_client_token_usage_total", "counter", "A", `gen_ai_token_type="output"`},
-	{"tokensCacheRead", "gen_ai_client_token_usage_total", "counter", "A", `gen_ai_token_type="input_cache_read"`},
-	{"tokensCacheWrite", "gen_ai_client_token_usage_total", "counter", "A", `gen_ai_token_type="input_cache_write"`},
-	{"creditsLimitExceeded", "gh_aw_ai_credits_limit_exceeded_total", "counter", "A", ""},
-	{"creditsRateLimit", "gh_aw_ai_credits_rate_limit_errors_total", "counter", "A", ""},
-	{"otlpFailures", "gh_aw_otlp_export_failures_total", "counter", "A", ""},
-	{"creditsUsage", "gh_aw_ai_credits_usage_total", "counter", "B", ""},
+	{"jobDuration", "gh_aw.job.duration", "histogram", "A", ""},
+	{"jobErrors", "gh_aw.job.errors", "counter", "A", ""},
+	{"agentTurns", "gh_aw.agent.turns", "histogram", "A", ""},
+	{"agentDuration", "gen_ai.invoke_agent.duration", "histogram", "A", ""},
+	{"toolCalls", "gh_aw.tool_calls", "counter", "A", ""},
+	{"outputItems", "gh_aw.workflow.output.items", "counter", "A", ""},
+	{"tokensInput", "gen_ai.client.token.usage", "counter", "A", `"gen_ai.token.type"="input"`},
+	{"tokensOutput", "gen_ai.client.token.usage", "counter", "A", `"gen_ai.token.type"="output"`},
+	{"tokensCacheRead", "gen_ai.client.token.usage", "counter", "A", `"gen_ai.token.type"="input_cache_read"`},
+	{"tokensCacheWrite", "gen_ai.client.token.usage", "counter", "A", `"gen_ai.token.type"="input_cache_write"`},
+	{"creditsLimitExceeded", "gh_aw.ai.credits.limit_exceeded", "counter", "A", ""},
+	{"creditsRateLimit", "gh_aw.ai.credits.rate_limit_errors", "counter", "A", ""},
+	{"otlpFailures", "gh_aw.otlp.export.failures", "counter", "A", ""},
+	{"creditsUsage", "gh_aw.ai.credits.usage", "counter", "B", ""},
 }
 
 func metricByKey(key string) (metricDef, bool) {
@@ -58,30 +59,49 @@ func metricByKey(key string) (metricDef, bool) {
 
 // aliasNames exist only as aliases or compat series; summing them double-counts.
 var aliasNames = []string{
-	"gh_aw_run_duration_seconds",
-	"gh_aw_safe_outputs_total",
-	"gen_ai_client_inference_usage_input_tokens_total",
-	"gen_ai_client_inference_usage_output_tokens_total",
-	"gen_ai_client_inference_usage_cache_read_input_tokens_total",
-	"gen_ai_client_inference_usage_cache_write_input_tokens_total",
-	"gh_aw_tokens_input_total",
-	"gh_aw_tokens_output_total",
-	"gh_aw_tokens_cache_read_total",
-	"gh_aw_tokens_cache_write_total",
+	"gh_aw.run.duration",
+	"gh_aw.safe_outputs",
+	"gh_aw.tokens.input",
+	"gh_aw.tokens.output",
+	"gh_aw.tokens.cache_read",
+	"gh_aw.tokens.cache_write",
 }
 
 const (
-	labelWorkflow   = "gh_aw_workflow_name"
-	labelJob        = "gh_aw_job_name"
-	labelEngine     = "gh_aw_engine_id"
-	labelModel      = "gen_ai_request_model"
-	labelResult     = "cicd_pipeline_task_run_result"
-	labelToolStatus = "gh_aw_tool_status"
-	labelOutputType = "gh_aw_safe_output_type"
-	labelErrorType  = "error_type"
-	labelTokenType  = "gen_ai_token_type"
+	labelWorkflow   = "gh-aw.workflow.name"
+	labelJob        = "gh-aw.job.name"
+	labelEngine     = "gh-aw.engine.id"
+	labelModel      = "gen_ai.request.model"
+	labelResult     = "cicd.pipeline.task.run.result"
+	labelToolStatus = "gh-aw.tool.status"
+	labelOutputType = "gh-aw.safe_output.type"
+	labelErrorType  = "error.type"
+	labelTokenType  = "gen_ai.token.type"
 	labelLe         = "le"
 )
+
+// simpleIdentRe matches label names that are valid PromQL identifiers without quoting.
+var simpleIdentRe = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
+
+// qlabel quotes a label name for PromQL when it contains dots, hyphens, or other non-identifier chars.
+func qlabel(name string) string {
+	if simpleIdentRe.MatchString(name) {
+		return name
+	}
+	return `"` + name + `"`
+}
+
+// metricRef builds a PromQL metric reference. For OTLP names with dots it uses {__name__="...", sel};
+// for simple names it uses name{sel}. sel must start with "{" or be empty.
+func metricRef(name, sel string) string {
+	if simpleIdentRe.MatchString(name) {
+		return name + sel
+	}
+	if sel == "" {
+		return `{__name__="` + name + `"}`
+	}
+	return `{__name__="` + name + `",` + sel[1:]
+}
 
 // labelAliases are the short names usable as matcher keys and in `by=`, in documentation order.
 var labelAliases = []struct{ short, label string }{
@@ -103,25 +123,17 @@ type metricSeries struct {
 	tier string
 }
 
-// allMetricSeries lists every series name the dashboards may reference. Histograms expand to
-// _bucket, _count and _sum. Names shared by several keys (the token counter) appear once.
+// allMetricSeries lists every series name the dashboards may reference. With OTLP naming and
+// native histograms there is one name per metric (no _bucket/_count/_sum expansion).
+// Names shared by several keys (the token counter) appear once.
 func allMetricSeries() []metricSeries {
 	var out []metricSeries
 	seen := map[string]bool{}
-	add := func(name, tier string) {
-		if !seen[name] {
-			seen[name] = true
-			out = append(out, metricSeries{name, tier})
-		}
-	}
 	for _, m := range metricDefs {
-		if m.kind == "histogram" {
-			for _, suffix := range []string{"_bucket", "_count", "_sum"} {
-				add(m.base+suffix, m.tier)
-			}
-			continue
+		if !seen[m.base] {
+			seen[m.base] = true
+			out = append(out, metricSeries{m.base, m.tier})
 		}
-		add(m.base, m.tier)
 	}
 	return out
 }
@@ -276,6 +288,7 @@ func contains(list []string, s string) bool {
 }
 
 // selector builds a selector from the dashboard filters, the call's own matchers and a metric's built-in filter.
+// Label names with dots or hyphens are quoted for PromQL UTF-8 support.
 func selector(ctx exprCtx, matchers []matcher, filter string) (string, error) {
 	var parts []string
 	for _, v := range ctx.filters {
@@ -283,14 +296,14 @@ func selector(ctx exprCtx, matchers []matcher, filter string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		parts = append(parts, fmt.Sprintf(`%s=~"$%s"`, l, v))
+		parts = append(parts, fmt.Sprintf(`%s=~"$%s"`, qlabel(l), v))
 	}
 	for _, m := range matchers {
 		l, err := labelFor(m.key)
 		if err != nil {
 			return "", err
 		}
-		parts = append(parts, fmt.Sprintf(`%s%s"%s"`, l, m.op, m.value))
+		parts = append(parts, fmt.Sprintf(`%s%s"%s"`, qlabel(l), m.op, m.value))
 	}
 	if filter != "" {
 		parts = append(parts, filter)
@@ -304,7 +317,10 @@ func selector(ctx exprCtx, matchers []matcher, filter string) (string, error) {
 func groupBy(ctx exprCtx, opts map[string]string) (string, error) {
 	by, ok := opts["by"]
 	if !ok {
-		return ctx.by, nil
+		if ctx.by == "" {
+			return "", nil
+		}
+		return qlabel(ctx.by), nil
 	}
 	if by == "none" {
 		return "", nil
@@ -315,7 +331,7 @@ func groupBy(ctx exprCtx, opts map[string]string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		parts[i] = l
+		parts[i] = qlabel(l)
 	}
 	return strings.Join(parts, ", "), nil
 }
@@ -354,7 +370,8 @@ func checkFn(opts map[string]string) (string, error) {
 
 var seriesOptions = []string{"window", "default_window", "by", "fn"}
 
-// series is a summed counter delta or rate for one metric: sum by (...) (increase(metric{...}[window])).
+// series is a summed counter delta or rate for one metric: sum by (...) (increase({__name__="metric",...}[window])).
+// For histogram metrics with _count or _sum suffix, it wraps in native histogram_count/histogram_sum.
 func series(ctx exprCtx, key, suffix string, matchers []matcher, opts map[string]string) (string, error) {
 	def, ok := metricByKey(key)
 	if !ok {
@@ -379,7 +396,14 @@ func series(ctx exprCtx, key, suffix string, matchers []matcher, opts map[string
 	if err != nil {
 		return "", err
 	}
-	return wrapSum(by, fmt.Sprintf("%s(%s%s%s[%s])", fn, def.base, suffix, sel, window)), nil
+	ref := metricRef(def.base, sel)
+	inner := fmt.Sprintf("%s(%s[%s])", fn, ref, window)
+	if def.kind == "histogram" && suffix == "_count" {
+		inner = "histogram_count(" + inner + ")"
+	} else if def.kind == "histogram" && suffix == "_sum" {
+		inner = "histogram_sum(" + inner + ")"
+	}
+	return wrapSum(by, inner), nil
 }
 
 // mergeFilter adds a metric's built-in filter (for example the token type) to a selector string.
@@ -397,7 +421,8 @@ func mergeFilter(key, sel string) string {
 // inc is a counter delta over a window: `increase` for totals, `rate` for trends.
 func inc(key, sel, window, fn string) string {
 	def, _ := metricByKey(key)
-	return fmt.Sprintf("%s(%s%s[%s])", fn, def.base, mergeFilter(key, sel), window)
+	ref := metricRef(def.base, mergeFilter(key, sel))
+	return fmt.Sprintf("%s(%s[%s])", fn, ref, window)
 }
 
 // costExpr: cost is linear in (input, cache_read - input, cache_write, output); `input` already
@@ -547,7 +572,8 @@ func callFunction(name string, args []token, ctx exprCtx) (string, error) {
 			return "", err
 		}
 		jobs, _ := metricByKey("jobDuration")
-		return fmt.Sprintf("count(sum by (%s) (increase(%s_count%s[%s])) > 0) or vector(0)", labelWorkflow, jobs.base, sel, windowOf(ctx, p.opts)), nil
+		ref := metricRef(jobs.base, sel)
+		return fmt.Sprintf("count(sum by (%s) (histogram_count(increase(%s[%s]))) > 0) or vector(0)", qlabel(labelWorkflow), ref, windowOf(ctx, p.opts)), nil
 	case "otlp_failures":
 		// {{otlp_failures [default_window=1h]}}: OTLP export failures, never workflow-scoped.
 		p, err := parseArgs(args, []string{"window", "default_window"}, 0, "otlp_failures")
@@ -555,7 +581,8 @@ func callFunction(name string, args []token, ctx exprCtx) (string, error) {
 			return "", err
 		}
 		failures, _ := metricByKey("otlpFailures")
-		return fmt.Sprintf("sum(increase(%s[%s]))", failures.base, windowOf(ctx, p.opts)), nil
+		ref := metricRef(failures.base, "")
+		return fmt.Sprintf("sum(increase(%s[%s]))", ref, windowOf(ctx, p.opts)), nil
 	case "ratio", "ratio_strict":
 		return ratioCall(name, args, ctx)
 	case "or_zero":
@@ -670,6 +697,7 @@ func tokenWindowFunction(name string, args []token, ctx exprCtx, build func(sel,
 }
 
 // quantileCall: {{quantile PHI [metric=jobDuration|agentDuration|agentTurns] [fn=rate] [window=W] [by=...] [label=value ...]}}
+// Uses native histogram syntax: histogram_quantile(phi, sum(...)(increase({__name__="...", ...}[window]))).
 func quantileCall(args []token, ctx exprCtx) (string, error) {
 	p, err := parseArgs(args, []string{"metric", "fn", "window", "by"}, 1, "quantile")
 	if err != nil {
@@ -707,11 +735,12 @@ func quantileCall(args []token, ctx exprCtx) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	group := "le"
+	ref := metricRef(def.base, sel)
+	inner := fmt.Sprintf("%s(%s[%s])", fn, ref, window)
 	if by != "" {
-		group = "le, " + by
+		return fmt.Sprintf("histogram_quantile(%s, sum by (%s) (%s))", phiText, by, inner), nil
 	}
-	return fmt.Sprintf("histogram_quantile(%s, sum by (%s) (%s(%s_bucket%s[%s])))", phiText, group, fn, def.base, sel, window), nil
+	return fmt.Sprintf("histogram_quantile(%s, sum(%s))", phiText, inner), nil
 }
 
 // expand replaces every {{...}} call in text. Text outside calls is copied unchanged.

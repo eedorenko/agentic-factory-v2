@@ -165,13 +165,15 @@ type queryVariable struct{ name, label, definition string }
 func queryVariables() []queryVariable {
 	jobs, _ := metricByKey("jobDuration")
 	agent, _ := metricByKey("agentDuration")
-	count := jobs.base + "_count"
+	jobRef := metricRef(jobs.base, "")
+	jobFiltered := metricRef(jobs.base, fmt.Sprintf(`{%s=~"$workflow"}`, qlabel(labelWorkflow)))
+	agentRef := metricRef(agent.base, "")
 	return []queryVariable{
-		{"workflow", "Workflow", fmt.Sprintf("label_values(%s, %s)", count, labelWorkflow)},
-		{"job", "Job", fmt.Sprintf(`label_values(%s{%s=~"$workflow"}, %s)`, count, labelWorkflow, labelJob)},
-		{"engine", "Engine", fmt.Sprintf("label_values(%s, %s)", count, labelEngine)},
-		{"model", "Model", fmt.Sprintf("label_values(%s_count, %s)", agent.base, labelModel)},
-		{"result", "Job result", fmt.Sprintf("label_values(%s, %s)", count, labelResult)},
+		{"workflow", "Workflow", fmt.Sprintf("label_values(%s, %s)", jobRef, qlabel(labelWorkflow))},
+		{"job", "Job", fmt.Sprintf("label_values(%s, %s)", jobFiltered, qlabel(labelJob))},
+		{"engine", "Engine", fmt.Sprintf("label_values(%s, %s)", jobRef, qlabel(labelEngine))},
+		{"model", "Model", fmt.Sprintf("label_values(%s, %s)", agentRef, qlabel(labelModel))},
+		{"result", "Job result", fmt.Sprintf("label_values(%s, %s)", jobRef, qlabel(labelResult))},
 	}
 }
 
@@ -179,7 +181,7 @@ func queryVariables() []queryVariable {
 func actionsLink() obj {
 	return kv(
 		"title", "Open this workflow in GitHub Actions",
-		"url", `https://github.com/${gh_repo}/actions?query=workflow:"${__field.labels.gh_aw_workflow_name}"`,
+		"url", `https://github.com/${gh_repo}/actions?query=workflow:"${__field.labels.gh-aw.workflow.name}"`,
 		"targetBlank", true,
 	)
 }

@@ -116,7 +116,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "((round(sum(increase(gh_aw_otlp_export_failures_total[1h])))) or vector(0))",
+          "expr": "((round(sum(increase({__name__=\"gh_aw.otlp.export.failures\"}[1h])))) or vector(0))",
           "legendFormat": "__auto",
           "instant": true,
           "range": false
@@ -212,7 +212,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "((sum(increase(gh_aw_job_duration_seconds_count{cicd_pipeline_task_run_result=\"timed_out\"}[$slo_window]))) / ((sum(increase(gh_aw_job_duration_seconds_count{cicd_pipeline_task_run_result!=\"cancelled\"}[$slo_window]))) > 0)) or (((sum(increase(gh_aw_job_duration_seconds_count{cicd_pipeline_task_run_result!=\"cancelled\"}[$slo_window]))) > 0) * 0)",
+          "expr": "((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"cicd.pipeline.task.run.result\"=\"timed_out\"}[$slo_window])))) / ((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window])))) > 0)) or (((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window])))) > 0) * 0)",
           "legendFormat": "Timeout ratio (SLO ≤ 2%)",
           "instant": true,
           "range": false
@@ -288,7 +288,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le) (increase(gh_aw_job_duration_seconds_bucket{gh_aw_job_name=\"agent\"}[$slo_window])))",
+          "expr": "histogram_quantile(0.95, sum(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.job.name\"=\"agent\"}[$slo_window])))",
           "legendFormat": "Agent job p95 duration (SLO ≤ 20 min)",
           "instant": true,
           "range": false
@@ -364,7 +364,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "((sum(increase(gh_aw_job_duration_seconds_count{gh_aw_job_name=\"agent\",cicd_pipeline_task_run_result=\"success\"}[1d]))) / ((sum(increase(gh_aw_job_duration_seconds_count{gh_aw_job_name=\"agent\",cicd_pipeline_task_run_result=\"success\"}[7d])) / 7) > 0)) or (((sum(increase(gh_aw_job_duration_seconds_count{gh_aw_job_name=\"agent\",cicd_pipeline_task_run_result=\"success\"}[7d])) / 7) > 0) * 0)",
+          "expr": "((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.job.name\"=\"agent\",\"cicd.pipeline.task.run.result\"=\"success\"}[1d])))) / ((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.job.name\"=\"agent\",\"cicd.pipeline.task.run.result\"=\"success\"}[7d]))) / 7) > 0)) or (((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.job.name\"=\"agent\",\"cicd.pipeline.task.run.result\"=\"success\"}[7d]))) / 7) > 0) * 0)",
           "legendFormat": "Throughput vs baseline (SLO ≥ 60%)",
           "instant": true,
           "range": false
@@ -440,7 +440,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "((sum(increase(gh_aw_job_duration_seconds_count{cicd_pipeline_task_run_result=\"success\"}[$slo_window]))) / ((sum(increase(gh_aw_job_duration_seconds_count{cicd_pipeline_task_run_result!=\"cancelled\"}[$slo_window]))) > 0)) or (((sum(increase(gh_aw_job_duration_seconds_count{cicd_pipeline_task_run_result!=\"cancelled\"}[$slo_window]))) > 0) * 0)",
+          "expr": "((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"cicd.pipeline.task.run.result\"=\"success\"}[$slo_window])))) / ((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window])))) > 0)) or (((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window])))) > 0) * 0)",
           "legendFormat": "Job success ratio (SLO ≥ 95%)",
           "instant": true,
           "range": false
@@ -516,7 +516,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "(((sum(increase(gen_ai_client_token_usage_total{gen_ai_token_type=\"input\"}[1d])) + sum(increase(gen_ai_client_token_usage_total{gen_ai_token_type=\"output\"}[1d])) + (sum(increase(gen_ai_client_token_usage_total{gen_ai_token_type=\"input_cache_write\"}[1d])) or (sum(increase(gen_ai_client_token_usage_total{gen_ai_token_type=\"input\"}[1d])) * 0)))) / (((sum(increase(gen_ai_client_token_usage_total{gen_ai_token_type=\"input\"}[7d])) + sum(increase(gen_ai_client_token_usage_total{gen_ai_token_type=\"output\"}[7d])) + (sum(increase(gen_ai_client_token_usage_total{gen_ai_token_type=\"input_cache_write\"}[7d])) or (sum(increase(gen_ai_client_token_usage_total{gen_ai_token_type=\"input\"}[7d])) * 0))) / 7) > 0)) or ((((sum(increase(gen_ai_client_token_usage_total{gen_ai_token_type=\"input\"}[7d])) + sum(increase(gen_ai_client_token_usage_total{gen_ai_token_type=\"output\"}[7d])) + (sum(increase(gen_ai_client_token_usage_total{gen_ai_token_type=\"input_cache_write\"}[7d])) or (sum(increase(gen_ai_client_token_usage_total{gen_ai_token_type=\"input\"}[7d])) * 0))) / 7) > 0) * 0)",
+          "expr": "(((sum(increase({__name__=\"gen_ai.client.token.usage\",\"gen_ai.token.type\"=\"input\"}[1d])) + sum(increase({__name__=\"gen_ai.client.token.usage\",\"gen_ai.token.type\"=\"output\"}[1d])) + (sum(increase({__name__=\"gen_ai.client.token.usage\",\"gen_ai.token.type\"=\"input_cache_write\"}[1d])) or (sum(increase({__name__=\"gen_ai.client.token.usage\",\"gen_ai.token.type\"=\"input\"}[1d])) * 0)))) / (((sum(increase({__name__=\"gen_ai.client.token.usage\",\"gen_ai.token.type\"=\"input\"}[7d])) + sum(increase({__name__=\"gen_ai.client.token.usage\",\"gen_ai.token.type\"=\"output\"}[7d])) + (sum(increase({__name__=\"gen_ai.client.token.usage\",\"gen_ai.token.type\"=\"input_cache_write\"}[7d])) or (sum(increase({__name__=\"gen_ai.client.token.usage\",\"gen_ai.token.type\"=\"input\"}[7d])) * 0))) / 7) > 0)) or ((((sum(increase({__name__=\"gen_ai.client.token.usage\",\"gen_ai.token.type\"=\"input\"}[7d])) + sum(increase({__name__=\"gen_ai.client.token.usage\",\"gen_ai.token.type\"=\"output\"}[7d])) + (sum(increase({__name__=\"gen_ai.client.token.usage\",\"gen_ai.token.type\"=\"input_cache_write\"}[7d])) or (sum(increase({__name__=\"gen_ai.client.token.usage\",\"gen_ai.token.type\"=\"input\"}[7d])) * 0))) / 7) > 0) * 0)",
           "legendFormat": "Burn rate vs baseline (SLO ≤ 2×)",
           "instant": true,
           "range": false

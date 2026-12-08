@@ -41,9 +41,9 @@
           "type": "prometheus",
           "uid": "${ds}"
         },
-        "definition": "label_values(gh_aw_job_duration_seconds_count, gh_aw_workflow_name)",
+        "definition": "label_values({__name__=\"gh_aw.job.duration\"}, \"gh-aw.workflow.name\")",
         "query": {
-          "query": "label_values(gh_aw_job_duration_seconds_count, gh_aw_workflow_name)",
+          "query": "label_values({__name__=\"gh_aw.job.duration\"}, \"gh-aw.workflow.name\")",
           "refId": "var_workflow",
           "qryType": 1
         },
@@ -148,7 +148,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "((sum by (gh_aw_workflow_name) (increase(gh_aw_job_duration_seconds_count{gh_aw_workflow_name=~\"$workflow\",cicd_pipeline_task_run_result=\"timed_out\"}[$slo_window]))) / ((sum by (gh_aw_workflow_name) (increase(gh_aw_job_duration_seconds_count{gh_aw_workflow_name=~\"$workflow\",cicd_pipeline_task_run_result!=\"cancelled\"}[$slo_window]))) > 0)) or (((sum by (gh_aw_workflow_name) (increase(gh_aw_job_duration_seconds_count{gh_aw_workflow_name=~\"$workflow\",cicd_pipeline_task_run_result!=\"cancelled\"}[$slo_window]))) > 0) * 0)",
+          "expr": "((sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"=\"timed_out\"}[$slo_window])))) / ((sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window])))) > 0)) or (((sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window])))) > 0) * 0)",
           "legendFormat": "__auto",
           "instant": true,
           "range": false,
@@ -160,7 +160,7 @@
             "uid": "${ds}"
           },
           "refId": "B",
-          "expr": "sum by (gh_aw_workflow_name) (increase(gh_aw_job_duration_seconds_count{gh_aw_workflow_name=~\"$workflow\",cicd_pipeline_task_run_result!=\"cancelled\"}[$slo_window]))",
+          "expr": "sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window])))",
           "legendFormat": "__auto",
           "instant": true,
           "range": false,
@@ -229,7 +229,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "gh_aw_workflow_name"
+              "options": "gh-aw.workflow.name"
             },
             "properties": [
               {
@@ -237,7 +237,7 @@
                 "value": [
                   {
                     "title": "Drill down into this workflow",
-                    "url": "/d/gh-aw-workflow-drilldown?var-workflow=${__data.fields.gh_aw_workflow_name}&${__url_time_range}&var-ds=${ds}&var-gh_repo=${gh_repo}"
+                    "url": "/d/gh-aw-workflow-drilldown?var-workflow=${__data.fields.gh-aw.workflow.name}&${__url_time_range}&var-ds=${ds}&var-gh_repo=${gh_repo}"
                   }
                 ]
               }
@@ -296,7 +296,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "((round(sum(increase(gh_aw_job_duration_seconds_count{gh_aw_workflow_name=~\"$workflow\"}[6h])))) or vector(0))",
+          "expr": "((round(sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\"}[6h]))))) or vector(0))",
           "legendFormat": "A1 Fleet liveness",
           "instant": false,
           "range": true
@@ -394,7 +394,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "((sum(increase(gh_aw_job_duration_seconds_count{gh_aw_workflow_name=~\"$workflow\",cicd_pipeline_task_run_result=\"timed_out\"}[$slo_window]))) / ((sum(increase(gh_aw_job_duration_seconds_count{gh_aw_workflow_name=~\"$workflow\",cicd_pipeline_task_run_result!=\"cancelled\"}[$slo_window]))) > 0)) or (((sum(increase(gh_aw_job_duration_seconds_count{gh_aw_workflow_name=~\"$workflow\",cicd_pipeline_task_run_result!=\"cancelled\"}[$slo_window]))) > 0) * 0)",
+          "expr": "((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"=\"timed_out\"}[$slo_window])))) / ((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window])))) > 0)) or (((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window])))) > 0) * 0)",
           "legendFormat": "A2 Timeout ratio",
           "instant": false,
           "range": true
@@ -532,7 +532,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "((round(sum(increase(gh_aw_otlp_export_failures_total[1h])))) or vector(0))",
+          "expr": "((round(sum(increase({__name__=\"gh_aw.otlp.export.failures\"}[1h])))) or vector(0))",
           "legendFormat": "A4 Telemetry health",
           "instant": false,
           "range": true
@@ -630,7 +630,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "sum by (gh_aw_workflow_name) (increase(gh_aw_job_duration_seconds_count{gh_aw_workflow_name=~\"$workflow\"}[7d])) > 0 unless sum by (gh_aw_workflow_name) (increase(gh_aw_job_duration_seconds_count{gh_aw_workflow_name=~\"$workflow\"}[24h])) > 0",
+          "expr": "sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\"}[7d]))) > 0 unless sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\"}[24h]))) > 0",
           "legendFormat": "__auto",
           "instant": true,
           "range": false,

@@ -99,15 +99,15 @@ func (g *fakeGrafana) handle(w http.ResponseWriter, r *http.Request) {
 		_ = json.Unmarshal(buf.Bytes(), &body)
 		expr, _ := body.Queries[0]["expr"].(string)
 		switch {
-		case strings.Contains(expr, "gh_aw_otlp_export_failures_total"):
+		case strings.Contains(expr, "gh_aw.otlp.export.failures"):
 			g.send(w, http.StatusOK, map[string]any{"results": map[string]any{"A": map[string]any{"error": "parse error"}}})
-		case strings.Contains(expr, "gh_aw_ai_credits_usage_total"):
+		case strings.Contains(expr, "gh_aw.ai.credits.usage"):
 			g.send(w, http.StatusOK, map[string]any{"results": map[string]any{"A": map[string]any{"frames": []any{}}}})
 		default:
 			g.send(w, http.StatusOK, map[string]any{"results": map[string]any{"A": map[string]any{"frames": []any{map[string]any{"data": map[string]any{"values": []any{[]any{1}}}}}}}})
 		}
 	case strings.HasPrefix(r.URL.Path, "/api/datasources/proxy/uid/"):
-		g.send(w, http.StatusOK, map[string]any{"data": []string{"gh_aw_job_duration_seconds_count"}})
+		g.send(w, http.StatusOK, map[string]any{"data": []string{"gh_aw.job.duration"}})
 	default:
 		g.send(w, http.StatusNotFound, map[string]string{"message": "not found"})
 	}
@@ -588,7 +588,7 @@ func TestImportVerifyExitsOneOnAQueryErrorAndNotOnNoData(t *testing.T) {
 	assert.Regexp(t, `(?im)^ERROR .*telemetry`, r.out)
 	assert.Regexp(t, `NO DATA +B .*\(expected: Tier B\)`, r.out)
 	assert.Regexp(t, `Summary: \d+ OK, \d+ NO DATA, [1-9]\d* ERROR`, r.out)
-	assert.Regexp(t, `present +A +gh_aw_job_duration_seconds_count`, r.out)
+	assert.Regexp(t, `present +A +gh_aw\.job\.duration`, r.out)
 	extra := g.count(func(q recordedRequest) bool {
 		return q.Method != http.MethodGet && q.URL != "/api/ds/query" && q.URL != "/api/folders" && q.URL != "/api/dashboards/db"
 	})

@@ -396,7 +396,7 @@ func TestCommitDrilldownHasWorkflowJobModelVariablesAndLinksToActions(t *testing
 		exprs = append(exprs, p.exprs()...)
 	}
 	joined := strings.Join(exprs, "\n")
-	for _, needle := range []string{labelErrorType, "gh_aw_tool_status", "gh_aw_safe_output_type", "gh_aw_agent_turns"} {
+	for _, needle := range []string{labelErrorType, labelToolStatus, labelOutputType, "gh_aw.agent.turns"} {
 		assert.Contains(t, joined, needle)
 	}
 }
@@ -457,7 +457,7 @@ func TestSLOWindowVariableIsDefinedWhereverItIsUsed(t *testing.T) {
 var (
 	builtinVars  = []string{"__range", "__rate_interval", "__interval", "__field", "__data", "ds"}
 	variableUse  = regexp.MustCompile(`\$\{?([A-Za-z_][A-Za-z0-9_]*)`)
-	metricNameRe = regexp.MustCompile(`\b(?:gh_aw|gen_ai)_[a-z0-9_]+\b`)
+	metricNameRe = regexp.MustCompile(`__name__="([^"]+)"`)
 	byClause     = regexp.MustCompile(`\bby \(([^)]*)\)`)
 	quantileRe   = regexp.MustCompile(`histogram_quantile\([^,]+,\s*(.{0,40})`)
 	rangeFuncRe  = regexp.MustCompile(`\b(?:increase|rate)\(([^()]*(?:\{[^}]*\})?[^()]*)\)`)
@@ -550,18 +550,12 @@ func TestEveryDashboardPanelsAreWellFormed(t *testing.T) {
 
 func checkMetrics(t *testing.T, title, row, description, expr string, known map[string]string) {
 	t.Helper()
-	labels := map[string]bool{}
-	for _, a := range labelAliases {
-		labels[a.label] = true
-	}
-	for _, n := range metricNameRe.FindAllString(expr, -1) {
-		if labels[n] || strings.HasSuffix(n, "_name") || strings.HasSuffix(n, "_id") || strings.HasSuffix(n, "_type") || strings.HasSuffix(n, "_status") || strings.HasSuffix(n, "_model") {
-			continue
-		}
+	for _, m := range metricNameRe.FindAllStringSubmatch(expr, -1) {
+		n := m[1]
 		tier, ok := known[n]
 		assert.True(t, ok, "%s: unknown metric %s", title, n)
 		for _, alias := range aliasNames {
-			assert.False(t, strings.HasPrefix(n, alias), "%s: alias %s", title, n)
+			assert.NotEqual(t, alias, n, "%s: alias %s", title, n)
 		}
 		if tier == "B" {
 			assert.Equal(t, tierBRow, row, "%s: tier B metric outside the tier B row", title)
@@ -579,14 +573,16 @@ func checkPromQL(t *testing.T, title, expr string, labelNames []string) {
 		assert.Equal(t, strings.Count(stripped, pair[0]), strings.Count(stripped, pair[1]), "%s: unbalanced %s%s in %s", title, pair[0], pair[1], expr)
 	}
 	for _, m := range quantileRe.FindAllStringSubmatch(expr, -1) {
-		assert.True(t, strings.HasPrefix(m[1], "sum by (le"), "%s: histogram_quantile must wrap sum by (le)", title)
+		assert.True(t, strings.HasPrefix(m[1], "sum"), "%s: histogram_quantile must wrap sum", title)
 	}
 	for _, m := range byClause.FindAllStringSubmatch(expr, -1) {
 		for _, l := range strings.Split(m[1], ",") {
-			assert.Contains(t, labelNames, strings.TrimSpace(l), "%s: unknown label", title)
+			l = strings.TrimSpace(l)
+			l = strings.Trim(l, `"`) // OTLP label names are quoted in PromQL
+			assert.Contains(t, labelNames, l, "%s: unknown label", title)
 		}
 	}
-	assert.NotRegexp(t, `gh_aw_tool_status=~?"success"`, expr, "%s: tool status is ok or error, not success", title)
+	assert.NotRegexp(t, `tool\.status[^"]*"success"`, expr, "%s: tool status is ok or error, not success", title)
 	for _, m := range rangeFuncRe.FindAllStringSubmatch(expr, -1) {
 		assert.Regexp(t, `\[[^\]]+\]`, m[1], "%s: missing range in %s", title, m[0])
 	}
@@ -604,7 +600,7 @@ func TestTierBRatioPanelsShowNoDataWhileTheirMetricIsNotEmitted(t *testing.T) {
 			found = true
 			for _, expr := range p.exprs() {
 				assert.NotContains(t, expr, " or ", "no zero-fill branch")
-				assert.True(t, strings.HasPrefix(expr, "(sum(increase(gh_aw_ai_credits_usage_total"), expr)
+				assert.True(t, strings.HasPrefix(expr, `(sum(increase({__name__="gh_aw.ai.credits.usage"`), expr)
 			}
 			assert.Equal(t, "No data", p.defaults()["noValue"])
 		}
@@ -619,7 +615,7 @@ func TestToolCallSuccessUsesStatusOk(t *testing.T) {
 	for _, d := range renderAll(t, embeddedDefinitions(t)) {
 		for _, p := range d.panels() {
 			for _, e := range p.exprs() {
-				ok = ok || strings.Contains(e, `gh_aw_tool_status="ok"`)
+				ok = ok || strings.Contains(e, `"gh-aw.tool.status"="ok"`)
 			}
 		}
 	}
@@ -676,7 +672,7 @@ func TestAlertsOneRulePerSLIAlertWithThresholdsFromTheTable(t *testing.T) {
 	assert.ElementsMatch(t, []string{
 		"GhAwFleetSilent", "GhAwHighFailureRate", "GhAwHighIncompleteRate", "GhAwSlowAgentJobs", "GhAwTelemetryBroken", "GhAwTimedOutJobs", "GhAwTokenBurnSpike",
 	}, names)
-	assert.NotContains(t, rules, "gh_aw_ai_credits_usage_total", "no alerts on Tier B metrics")
+	assert.NotContains(t, rules, "gh_aw.ai.credits.usage", "no alerts on Tier B metrics")
 }
 
 func TestAlertRulesWhereAQuietFleetWouldMisfireRequireAMinimumJobCount(t *testing.T) {

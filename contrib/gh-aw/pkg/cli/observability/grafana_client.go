@@ -311,7 +311,7 @@ func (c *Client) runQuery(ctx context.Context, datasourceUID, expr string) (stat
 	return StatusNoData, ""
 }
 
-var labelValuesPattern = regexp.MustCompile(`label_values\(([^,]+(?:\{[^}]*\})?),\s*([a-z_]+)\)`)
+var labelValuesPattern = regexp.MustCompile(`label_values\((\{[^}]*\}|[^,]+(?:\{[^}]*\})?),\s*("?[a-z_.\-]+"?)\)`)
 
 func asMapList(v any) []map[string]any {
 	items, _ := v.([]any)
@@ -422,7 +422,7 @@ type MetricNameCheck struct {
 	Extra []string
 }
 
-var metricPrefix = regexp.MustCompile(`^(gh_aw_|gen_ai_)`)
+var metricPrefix = regexp.MustCompile(`^(gh_aw[._]|gen_ai[._])`)
 
 // CheckMetricNames lists which expected metric names exist in the data source. It returns nil
 // when the list cannot be read.

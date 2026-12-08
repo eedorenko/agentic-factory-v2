@@ -41,9 +41,9 @@
           "type": "prometheus",
           "uid": "${ds}"
         },
-        "definition": "label_values(gh_aw_job_duration_seconds_count, gh_aw_workflow_name)",
+        "definition": "label_values({__name__=\"gh_aw.job.duration\"}, \"gh-aw.workflow.name\")",
         "query": {
-          "query": "label_values(gh_aw_job_duration_seconds_count, gh_aw_workflow_name)",
+          "query": "label_values({__name__=\"gh_aw.job.duration\"}, \"gh-aw.workflow.name\")",
           "refId": "var_workflow",
           "qryType": 1
         },
@@ -148,7 +148,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, gh_aw_workflow_name) (increase(gh_aw_job_duration_seconds_bucket{gh_aw_workflow_name=~\"$workflow\",gh_aw_job_name=\"agent\"}[$slo_window])))",
+          "expr": "histogram_quantile(0.95, sum by (\"gh-aw.workflow.name\") (increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window])))",
           "legendFormat": "__auto",
           "instant": true,
           "range": false,
@@ -160,7 +160,7 @@
             "uid": "${ds}"
           },
           "refId": "B",
-          "expr": "histogram_quantile(0.5, sum by (le, gh_aw_workflow_name) (increase(gh_aw_job_duration_seconds_bucket{gh_aw_workflow_name=~\"$workflow\",gh_aw_job_name=\"agent\"}[$slo_window])))",
+          "expr": "histogram_quantile(0.5, sum by (\"gh-aw.workflow.name\") (increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window])))",
           "legendFormat": "__auto",
           "instant": true,
           "range": false,
@@ -172,7 +172,7 @@
             "uid": "${ds}"
           },
           "refId": "C",
-          "expr": "sum by (gh_aw_workflow_name) (increase(gh_aw_job_duration_seconds_count{gh_aw_workflow_name=~\"$workflow\",cicd_pipeline_task_run_result!=\"cancelled\"}[$slo_window]))",
+          "expr": "sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window])))",
           "legendFormat": "__auto",
           "instant": true,
           "range": false,
@@ -253,7 +253,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "gh_aw_workflow_name"
+              "options": "gh-aw.workflow.name"
             },
             "properties": [
               {
@@ -261,7 +261,7 @@
                 "value": [
                   {
                     "title": "Drill down into this workflow",
-                    "url": "/d/gh-aw-workflow-drilldown?var-workflow=${__data.fields.gh_aw_workflow_name}&${__url_time_range}&var-ds=${ds}&var-gh_repo=${gh_repo}"
+                    "url": "/d/gh-aw-workflow-drilldown?var-workflow=${__data.fields.gh-aw.workflow.name}&${__url_time_range}&var-ds=${ds}&var-gh_repo=${gh_repo}"
                   }
                 ]
               }
@@ -321,7 +321,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le) (increase(gh_aw_job_duration_seconds_bucket{gh_aw_workflow_name=~\"$workflow\",gh_aw_job_name=\"agent\"}[$slo_window])))",
+          "expr": "histogram_quantile(0.95, sum(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window])))",
           "legendFormat": "R1 Agent job p95 duration",
           "instant": false,
           "range": true
@@ -332,7 +332,7 @@
             "uid": "${ds}"
           },
           "refId": "B",
-          "expr": "histogram_quantile(0.5, sum by (le) (increase(gh_aw_job_duration_seconds_bucket{gh_aw_workflow_name=~\"$workflow\",gh_aw_job_name=\"agent\"}[$slo_window])))",
+          "expr": "histogram_quantile(0.5, sum(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window])))",
           "legendFormat": "R2 Agent job p50 duration",
           "instant": false,
           "range": true
@@ -470,7 +470,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "sum by (le) (increase(gh_aw_job_duration_seconds_bucket{gh_aw_workflow_name=~\"$workflow\",gh_aw_job_name=\"agent\"}[$__rate_interval]))",
+          "expr": "sum by (le) (increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$__rate_interval]))",
           "legendFormat": "{{le}}",
           "instant": false,
           "range": true,

@@ -98,10 +98,10 @@ func TestTemplatesJobsMatchersAndWindows(t *testing.T) {
 	t.Parallel()
 
 	assert.Equal(t,
-		`sum(increase(gh_aw_job_duration_seconds_count{cicd_pipeline_task_run_result="timed_out"}[6h]))`,
+		`sum(histogram_count(increase({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"="timed_out"}[6h])))`,
 		mustExpand(t, "{{jobs result=timed_out window=6h}}", fleet))
 	assert.Equal(t,
-		`sum(increase(gh_aw_job_duration_seconds_count{gh_aw_workflow_name=~"$workflow",gh_aw_job_name="agent",cicd_pipeline_task_run_result!="cancelled"}[$slo_window]))`,
+		`sum(histogram_count(increase({__name__="gh_aw.job.duration","gh-aw.workflow.name"=~"$workflow","gh-aw.job.name"="agent","cicd.pipeline.task.run.result"!="cancelled"}[$slo_window])))`,
 		mustExpand(t, "{{jobs job=agent result!=cancelled}}", exprCtx{filters: []string{"workflow"}, window: "$slo_window"}))
 }
 
@@ -116,11 +116,11 @@ func TestTemplatesCallWindowBeatsContextWindowBeatsDefault(t *testing.T) {
 func TestTemplatesTokensCarryEmitterTypeAndTotalTokensAddsCacheWritesNotReads(t *testing.T) {
 	t.Parallel()
 
-	assert.Contains(t, mustExpand(t, "{{tokens type=cache_read window=1d}}", fleet), `gen_ai_token_type="input_cache_read"`)
+	assert.Contains(t, mustExpand(t, "{{tokens type=cache_read window=1d}}", fleet), `"gen_ai.token.type"="input_cache_read"`)
 	total := mustExpand(t, "{{total_tokens window=1d}}", fleet)
-	assert.Contains(t, total, `gen_ai_token_type="input"`)
-	assert.Contains(t, total, `gen_ai_token_type="output"`)
-	assert.Contains(t, total, `gen_ai_token_type="input_cache_write"`)
+	assert.Contains(t, total, `"gen_ai.token.type"="input"`)
+	assert.Contains(t, total, `"gen_ai.token.type"="output"`)
+	assert.Contains(t, total, `"gen_ai.token.type"="input_cache_write"`)
 	assert.NotContains(t, total, "input_cache_read")
 	assert.Contains(t, expandErr(t, "{{tokens type=bogus}}", fleet), "needs type=")
 }
@@ -137,7 +137,7 @@ func TestTemplatesRatioStrictShowsNoDataForAbsentNumerator(t *testing.T) {
 	t.Parallel()
 
 	r := mustExpand(t, "{{ratio_strict {{series creditsUsage}} {{series outputItems}}}}", fleet)
-	assert.True(t, strings.HasPrefix(r, "(sum(increase(gh_aw_ai_credits_usage_total"), r)
+	assert.True(t, strings.HasPrefix(r, `(sum(increase({__name__="gh_aw.ai.credits.usage"}`), r)
 	assert.True(t, strings.HasSuffix(r, ") > 0)"), r)
 	assert.NotContains(t, r, " or ", "no zero-fill branch")
 	assert.Equal(t, 1, strings.Count(r, "> 0"))
@@ -148,14 +148,16 @@ func TestTemplatesQuotedFragmentsMayCarryArithmeticAndNestedCalls(t *testing.T) 
 
 	r := mustExpand(t, `{{ratio {{jobs window=1d}} "{{jobs window=7d}} / 7"}}`, fleet)
 	assert.Contains(t, r, "[1d]")
-	assert.Contains(t, r, "[7d])) / 7")
+	assert.Contains(t, r, "[7d]))) / 7")
 }
 
-func TestTemplatesQuantileWrapsSumByLe(t *testing.T) {
+func TestTemplatesQuantileUsesNativeHistogramSyntax(t *testing.T) {
 	t.Parallel()
 
 	got := mustExpand(t, "{{quantile 0.95 job=agent}}", exprCtx{filters: []string{"workflow"}, by: labelWorkflow})
-	assert.True(t, strings.HasPrefix(got, "histogram_quantile(0.95, sum by (le, gh_aw_workflow_name) (increase(gh_aw_job_duration_seconds_bucket{"), got)
+	assert.True(t, strings.HasPrefix(got, `histogram_quantile(0.95, sum by ("gh-aw.workflow.name") (increase({__name__="gh_aw.job.duration",`), got)
+	assert.NotRegexp(t, `\ble\b`, got, "native histograms do not use le label")
+	assert.NotContains(t, got, "_bucket", "native histograms do not use _bucket suffix")
 	assert.Contains(t, expandErr(t, "{{quantile 95}}", fleet), "(0, 1)")
 	assert.Contains(t, expandErr(t, "{{quantile 0.5 metric=toolCalls}}", fleet), "histogram")
 }
@@ -164,7 +166,7 @@ func TestTemplatesRateSwitchesToRateIntervalAndPerHourScalesIt(t *testing.T) {
 	t.Parallel()
 
 	assert.Equal(t,
-		`sum by (gh_aw_safe_output_type) (rate(gh_aw_workflow_output_items_total{gh_aw_workflow_name=~"$workflow"}[$__rate_interval])) * 3600`,
+		`sum by ("gh-aw.safe_output.type") (rate({__name__="gh_aw.workflow.output.items","gh-aw.workflow.name"=~"$workflow"}[$__rate_interval])) * 3600`,
 		mustExpand(t, "{{per_hour {{outputs fn=rate by=output_type}}}}", scoped))
 }
 
@@ -210,7 +212,7 @@ func TestTokenTypeFiltersMatchEmitter(t *testing.T) {
 		emitted[m[1]] = true
 	}
 	require.Len(t, emitted, 4)
-	filter := regexp.MustCompile(`gen_ai_token_type="([^"]+)"`)
+	filter := regexp.MustCompile(`"gen_ai\.token\.type"="([^"]+)"`)
 	used := 0
 	for _, m := range metricDefs {
 		if sub := filter.FindStringSubmatch(m.filter); sub != nil {
@@ -229,7 +231,7 @@ func TestMetricMapCoversEveryMetric(t *testing.T) {
 	}
 	toolCalls, ok := metricByKey("toolCalls")
 	require.True(t, ok)
-	assert.Equal(t, "gh_aw_tool_calls_total", toolCalls.base)
+	assert.Equal(t, "gh_aw.tool_calls", toolCalls.base)
 }
 
 // ---------------------------------------------------------------- SLI definitions (T-OBS-001 to 006)
@@ -287,7 +289,7 @@ func TestSLIMinimalValidDocumentLoads(t *testing.T) {
 	require.Len(t, defs.SLIs, 1)
 	expr, err := defs.SLIs[0].Expr(fleet)
 	require.NoError(t, err)
-	assert.True(t, strings.HasPrefix(expr, "sum(increase("), expr)
+	assert.True(t, strings.HasPrefix(expr, "sum(histogram_count(increase("), expr)
 }
 
 func TestSLIRejectsUnknownFieldsBadFactorsDirectionsAndMisplacedAmber(t *testing.T) {
