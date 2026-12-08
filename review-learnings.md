@@ -19,6 +19,7 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Docs-only deltas: verify the claim against the commit patch; re-requesting Copilot is optional.
 - Once the base PR is merged, the local checkout (`main`) holds the code. Verify CLI flags and default paths with grep there, not only through MCP reads.
 - Complex PRs: the executor may wait for an `APPROVED` review before merging. It must not. The merge gate is the owner's explicit sign-off. Say so in the review body on every complex PR.
+- Docs that tell users to edit on-disk YAML and then run a CLI: check whether the CLI reads from disk by default. `gh aw observability dashboards build|validate|import` uses the embedded definitions unless `--definitions <dir>` is passed (`contrib/gh-aw/pkg/cli/observability/commands.go:71-76`). An empty value falls back to the embedded set.
 
 ## Tooling gotchas
 
