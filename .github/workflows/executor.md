@@ -75,6 +75,11 @@ max-daily-ai-credits: -1
 
 permissions: read-all
 
+observability:
+  otlp:
+    endpoint: ${{ vars.GH_AW_AZURE_MONITOR_OTLP_ENDPOINT }}
+    if-missing: ignore
+
 timeout-minutes: 60
 
 network:
