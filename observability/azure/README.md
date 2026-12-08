@@ -28,7 +28,8 @@ OTLP/HTTP. No collector is involved.
 | Managed Grafana | `gh-aw-grafana` | Dashboards; reads AMW with the `Monitoring Data Reader` role |
 
 Ingestion is authenticated with the DCR Ingestion ID, so no Entra ID token and
-no `OTEL_EXPORTER_OTLP_HEADERS` are needed.
+no `OTEL_EXPORTER_OTLP_HEADERS` are needed (the optional `Authorization` header
+in the workflow snippet below can be left unset).
 
 ## Setup
 
@@ -50,7 +51,8 @@ The script ([`setup-azure-monitor.sh`](setup-azure-monitor.sh)):
    enables the Ingestion ID.
 3. Creates Managed Grafana and grants it `Monitoring Data Reader` on the AMW.
 4. Builds the metrics endpoint URL and sets the repo variables
-   `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` and
+   `GH_AW_AZURE_MONITOR_OTLP_ENDPOINT` (read by the workflows),
+   `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` (same URL) and
    `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/protobuf`.
 
 ### Workflow configuration
@@ -66,10 +68,11 @@ observability:
       Authorization: ${{ secrets.GH_AW_AZURE_MONITOR_OTLP_AUTH }}
 ```
 
-Set the repo variable `GH_AW_AZURE_MONITOR_OTLP_ENDPOINT` to the metrics
-endpoint printed by the setup script. The setup script itself sets
-`OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`; if the workflow reads the
-`GH_AW_AZURE_MONITOR_OTLP_ENDPOINT` variable, make sure both hold the same URL.
+The setup script sets the repo variable `GH_AW_AZURE_MONITOR_OTLP_ENDPOINT` to
+the metrics endpoint it prints, so no manual step is needed. The
+`Authorization` header comes from the optional secret
+`GH_AW_AZURE_MONITOR_OTLP_AUTH`. It is not needed for the Ingestion ID
+endpoint, and a missing secret is harmless.
 
 ## Verify metrics are flowing
 

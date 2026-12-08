@@ -214,6 +214,11 @@ gh variable set OTEL_EXPORTER_OTLP_METRICS_ENDPOINT \
   --body "$METRICS_ENDPOINT"
 ok "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"
 
+gh variable set GH_AW_AZURE_MONITOR_OTLP_ENDPOINT \
+  --repo "$REPO" \
+  --body "$METRICS_ENDPOINT"
+ok "GH_AW_AZURE_MONITOR_OTLP_ENDPOINT"
+
 gh variable set OTEL_EXPORTER_OTLP_METRICS_PROTOCOL \
   --repo "$REPO" \
   --body "http/protobuf"
