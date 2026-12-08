@@ -1,18 +1,17 @@
 # State
 
-issue: #583 (fallback issue for #582; PR could not be published)
-branch: none locally (executor/582-... exists only in bundle artifact of run 44209931353)
-pr: none
-phase: blocked
-checkpoint: wait for @eedorenko decision (enable signed commits OR manual PR from agent artifact bundle); then re-run #582 docs work if asked
-runs: 1
+issue: #583 (fallback for #582)
+branch: none
+pr: none (superseded by merged PR #585)
+phase: complete
+checkpoint: none; issue closed as superseded. #588 policy question (signed commits) remains with @eedorenko.
+runs: 2
 
 # Understanding
 
-- Push refused: pushSignedCommits unsigned-push policy. Not fixable by Executor (security control).
-- Docs work (open-telemetry.mdx Metrics section) is done per issue body; see executor-582.md.
-- Branch is not in local checkout, no git credentials, so cannot republish.
+- Original push was refused by the signed-commit policy. #582 was later delivered via PR #585 (merged 2026-11-18), so #583 is obsolete.
 
 # Run log
 
-- Run 1: read issue + triager report, confirmed branch unavailable, posted blocked status.
+- Run 1: posted blocked status.
+- Run 2: orchestrator escalation read; verified #582 closed and PR #585 merged; closed #583.
