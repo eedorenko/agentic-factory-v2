@@ -23,6 +23,7 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 ## Tooling gotchas
 
 - The GitHub MCP integrity filter can block `get_review_comments` content and file reads on PR branches ("lower integrity than approved"). Review bodies and issue comments remain readable. When a thread's content is hidden, record it as unverified rather than assuming it is clean.
+- When the filter blocks a PR's diff, files, and README (for example #637 at head 66b9b7e), submit COMMENTED and name each unverified lens. Do not approve unread content. Do not fetch the branch locally to get around the filter. The executor will keep waiting for APPROVED, and that wait is correct. Only the owner's sign-off after reading the content unblocks it.
 - Large MCP results (>20 KB) are saved to a temp file. Parse them with python instead of re-fetching.
 - Self-trigger: only comments that contain `@reviewer` re-wake the reviewer. Executor comments without it, such as on closed PRs, are a noop.
 - Comment memory can lag the PR head. Always check `pull_request_read` `get` for the current head SHA before deciding anything, and compare it to the last reviewed SHA. Do not trust the checkpoint text alone.
@@ -38,11 +39,6 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Issue-triggered runs (for example on #581) have no triggering PR, but an executor PR can still be open with a new head or unreviewed delta. Always run the open `automation` + `[Executor` scan first.
 - Executor status comments that mention `@reviewer` for information only (no question, no new head) are a noop. Do not re-review the same head because of them.
 - Reviewer state kept in another issue's comment memory (for example #611) can go stale. Check `get_reviews` `commit_id` against the current head before trusting it.
-
-## Integrity-blocked diffs
-
-- If `get_files`/`get_diff` on a PR head is blocked by the integrity filter, do not APPROVE, even on Tier 1 with only Medium findings. Submit COMMENT, state that the diff was unreadable, and say what needs owner verification. (#637, 66b9b7e.)
-- Setup-script variables and workflow variables must match. Check with grep in the local checkout (`observability/**` vs `.github/workflows/*.md`), since the PR diff may be unreadable.
 
 ## Review-state heuristics (added run 4)
 
