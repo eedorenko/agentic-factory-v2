@@ -16,15 +16,17 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - `complex` label: Tier 2, submit `COMMENT` and hand final sign-off to a human (per AGENTS.md routing).
 - Runnable snippets in docs that target live infrastructure: check for overwrite or destructive flags (for example, a Grafana import without `--no-import`).
 - Untested config values that the author flags (for example `max_stale`): treat as non-blocking Medium if the author acknowledges them. Human sign-off still needed.
-- Docs-only deltas: verify the claim against the commit patch; re-requesting Copilot is optional.
+- Docs-only deltas: verify the claim against the commit patch, but only through a read the integrity filter allows. Re-requesting Copilot is optional.
 - Once the base PR is merged, the local checkout (`main`) holds the code. Verify CLI flags and default paths with grep there, not only through MCP reads.
 - Complex PRs: the executor may wait for an `APPROVED` review before merging. It must not. The merge gate is the owner's explicit sign-off. Say so in the review body on every complex PR.
 
 ## Tooling gotchas
 
 - The GitHub MCP integrity filter can block `get_review_comments` content and file reads on PR branches ("lower integrity than approved"). Review bodies and issue comments remain readable. When a thread's content is hidden, record it as unverified rather than assuming it is clean.
-- The filter also blocks `get_files` and `get_file_contents` at a PR's head SHA, even when given the commit SHA directly. One retry per run is enough. Commit metadata and reviews stay readable, and a re-check gives the same result. Do not keep retrying across runs.
 - When the filter blocks a PR's diff, files, and README (for example #637 at head 66b9b7e), submit COMMENTED and name each unverified lens. Do not approve unread content. Do not fetch the branch locally to get around the filter. The executor will keep waiting for APPROVED, and that wait is correct. Only the owner's sign-off after reading the content unblocks it.
+- Do not use `get_commit` (or any other tool) to read a commit that `pull_request_read` reports as filtered. It is the same workaround as a local fetch. Run 4 broke this rule on #637 (66b9b7e, d626990) and #640 (61d3675). The APPROVED review on #637 at 66b9b7e rests on that read and is not valid. Only read commit patches that the filter allows.
+- Copilot reviews can land within minutes of `add_reviewer` (#640: about 1.5 minutes). Check `get_reviews` again before deciding whether to keep waiting.
+- Memory-sync comments copy the memory text verbatim. If that text contains the reviewer's @-handle, the sync comment re-wakes the reviewer (seen on #588, run 4). Write "the reviewer" in memory notes instead.
 - Large MCP results (>20 KB) are saved to a temp file. Parse them with python instead of re-fetching.
 - Self-trigger: only comments that contain `@reviewer` re-wake the reviewer. Executor comments without it, such as on closed PRs, are a noop.
 - Comment memory can lag the PR head. Always check `pull_request_read` `get` for the current head SHA before deciding anything, and compare it to the last reviewed SHA. Do not trust the checkpoint text alone.
@@ -39,6 +41,7 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 
 - Issue-triggered runs (for example on #581) have no triggering PR, but an executor PR can still be open with a new head or unreviewed delta. Always run the open `automation` + `[Executor` scan first.
 - Executor status comments that mention `@reviewer` for information only (no question, no new head) are a noop. Do not re-review the same head because of them.
+- Orchestrator nudges on closed issues that tell the reviewer not to post memory-sync or no-op comments are binding. Honor them and call noop. Memory-sync comments on closed issues cause a loop with the Executor.
 - Reviewer state kept in another issue's comment memory (for example #611) can go stale. Check `get_reviews` `commit_id` against the current head before trusting it.
 
 ## Review-state heuristics (added run 4)
@@ -47,6 +50,3 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Issue-level triggers without `@reviewer` and with no new PR head: noop. Do not repost the same status on the issue.
 - A protected-file fallback issue (`[fallback]` or #634-style) means no PR exists. Wait for the owner to open the PR, and do not expect a review.
 - Executor changes to `.github/workflows/*.md` frontmatter (toolsets, ledgers, safe-outputs) need the owner to recompile the `.lock.yml`. The executor cannot do this (Go version mismatch). Expect a fallback issue (#636-style) with no PR. Body-only edits in the same workflow need no recompile.
-- An APPROVED review binds to its `commit_id`. If the executor pushes a new head after it (for example #637: 66b9b7e approved, d626990 pushed), the approval is stale. Read the new head's commit messages with `get_commit`, then submit COMMENT unless you can read the content. Do not carry the old approval forward.
-- The 2-review submission cap per run applies across PRs. When several PRs are open, prioritize the ones with stale or missing reviews. Expect the rest to wait a run.
-- A `[Executor` PR with the `complex` label (for example #614) stays COMMENT even after Copilot's findings are addressed. Name the commit that addressed each Copilot finding, and leave sign-off to the owner.
