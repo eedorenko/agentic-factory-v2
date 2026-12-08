@@ -63,7 +63,7 @@ permissions:
 
 tools:
   github:
-    toolsets: [issues, pull_requests, search, projects]
+    toolsets: [issues, pull_requests, search, projects, actions]
     github-token: ${{ secrets.GH_AW_PROJECT_GITHUB_TOKEN }}
     min-integrity: approved
     trusted-users:
@@ -102,6 +102,16 @@ tools:
         max-segments: 128
     scans:
       type: counter
+    health:
+      type: table
+      key: workflow
+      schema:
+        type: object
+        required: [workflow, last_success, checked_at]
+        properties:
+          workflow: { type: string }
+          last_success: { type: string }
+          checked_at: { type: string }
 
 safe-outputs:
   add-comment:
@@ -140,7 +150,7 @@ Read TEAM.md for the team directory, board definition, and escalation policy.
 
 ### Step 0 — Read Ledger State
 
-Query three SQLite databases to load your memory from previous runs.
+Query four SQLite databases to load your memory from previous runs.
 The `state.value` column in board and nudges tables is canonical JSON text —
 use `json_extract()` to access fields.
 
@@ -172,6 +182,17 @@ FROM state ORDER BY position DESC LIMIT 50;
 SELECT value FROM state WHERE name = 'total';
 ```
 Returns the total number of scans completed.
+
+**Workflow health** (`/tmp/gh-aw/ledgers/health/ledger.db`):
+```sql
+SELECT key AS workflow,
+       json_extract(value, '$.last_success') AS last_success,
+       json_extract(value, '$.checked_at') AS checked_at
+FROM state;
+```
+If this database or table does not exist yet, treat every workflow as
+having no recorded success. The committed seed and schema live in
+`.github/health/status.json`.
 
 ### Step 1 — Read the Board
 
@@ -254,6 +275,29 @@ For each issue, compare its current board column to the `column` in the ledger:
 
 Post a comment on the issue with the risk assessment and recommended action.
 
+### Step 4.5 — Workflow Health Check
+
+Track the last successful run of each agent workflow: `triager`,
+`executor`, `reviewer`, `architect`, `orchestrator`.
+
+1. For each agent other than `orchestrator`, call `actions_list` with
+   `method: list_workflow_runs`, `resource_id: <agent>.lock.yml`,
+   `workflow_runs_filter: {status: completed}` and `perPage: 20`. Take the
+   newest run with `conclusion: success` and use its `updated_at` as
+   `last_success`. If none is found, keep the value from the health
+   ledger (Step 0).
+2. Set `orchestrator.last_success` to the current UTC time. Reaching this
+   step means the current scan is succeeding.
+3. A workflow is **stale** if `last_success` is empty or more than 24 hours
+   before now. Log one warning line per stale workflow in your run output:
+   `WARNING: workflow "<name>" is stale: last success <ts> (<N>h ago, threshold 24h)`
+   or `WARNING: workflow "<name>" has no recorded successful run`.
+   The same rule is implemented in `src/health.js` (`findStale`). If
+   `node` is available, you can run `node src/health.js check <file>` on a
+   JSON file in the `.github/health/status.json` shape.
+4. Do not open issues or comment for stale workflows. Just log the
+   warnings. Persist the timestamps in Step 5.
+
 ### Step 5 — Write Ledger
 
 Queue mutations via the `safeoutputs` CLI in bash. These writes are **queued**
@@ -283,6 +327,12 @@ safeoutputs ledger_append '{"ledger":"nudges","operation":"append","value":{"iss
 safeoutputs ledger_append '{"ledger":"scans","operation":"increment","name":"total","amount":1}'
 ```
 
+**Workflow health** — upsert one record per workflow from Step 4.5,
+including your own `orchestrator` timestamp on every run:
+```bash
+safeoutputs ledger_append '{"ledger":"health","operation":"upsert","value":{"workflow":"orchestrator","last_success":"2026-11-02T19:00:00Z","checked_at":"2026-11-02T19:00:00Z"}}'
+```
+
 ### Step 6 — Self-Trigger
 
 If there is ANY active work on the board (issues in Backlog, Ready,
@@ -295,7 +345,7 @@ open issues). The schedule cron will wake you up when new work appears.
 
 ## When You Run
 
-- **Schedule / heartbeat / workflow_dispatch** → full scan (Steps 0–6)
+- **Schedule / heartbeat / workflow_dispatch** → full scan (Steps 0–6, including Step 4.5)
 - **@orchestrator mention** → handle the request (Step 3), then quick scan (always read/write ledger + self-trigger)
 
 ## Moving Issues Between Columns

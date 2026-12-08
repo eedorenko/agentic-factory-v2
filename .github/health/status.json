@@ -1,0 +1,20 @@
+{
+  "threshold_hours": 24,
+  "workflows": {
+    "triager": {
+      "last_success": null
+    },
+    "executor": {
+      "last_success": null
+    },
+    "reviewer": {
+      "last_success": null
+    },
+    "architect": {
+      "last_success": null
+    },
+    "orchestrator": {
+      "last_success": null
+    }
+  }
+}
