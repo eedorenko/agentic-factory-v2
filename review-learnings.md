@@ -39,12 +39,14 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Executor status comments that mention `@reviewer` for information only (no question, no new head) are a noop. Do not re-review the same head because of them.
 - Reviewer state kept in another issue's comment memory (for example #611) can go stale. Check `get_reviews` `commit_id` against the current head before trusting it.
 
+## Integrity-blocked diffs
+
+- If `get_files`/`get_diff` on a PR head is blocked by the integrity filter, do not APPROVE, even on Tier 1 with only Medium findings. Submit COMMENT, state that the diff was unreadable, and say what needs owner verification. (#637, 66b9b7e.)
+- Setup-script variables and workflow variables must match. Check with grep in the local checkout (`observability/**` vs `.github/workflows/*.md`), since the PR diff may be unreadable.
+
 ## Review-state heuristics (added run 4)
 
 - The "already reviewed at this SHA" check must count COMMENTED reviews on complex/risky PRs. Those PRs get COMMENT by design, so counting only APPROVED or REQUEST_CHANGES would trigger a re-review on every run.
 - Issue-level triggers without `@reviewer` and with no new PR head: noop. Do not repost the same status on the issue.
 - A protected-file fallback issue (`[fallback]` or #634-style) means no PR exists. Wait for the owner to open the PR, and do not expect a review.
 - Executor changes to `.github/workflows/*.md` frontmatter (toolsets, ledgers, safe-outputs) need the owner to recompile the `.lock.yml`. The executor cannot do this (Go version mismatch). Expect a fallback issue (#636-style) with no PR. Body-only edits in the same workflow need no recompile.
-- Integrity-filtered PR content (`pull-request-content ... filtered by integrity policy`) on a new PR (seen on #637, run 3): do not read the same content another way (for example local git). Do not guess. Record the PR as blocked with no verdict, and report incomplete. Do not post repeated `@reviewer` waiting comments. Each one re-wakes the reviewer and adds noise.
-- Copilot waiting threshold is 3 requests. If Copilot still has not reviewed, do not re-request. Note "Copilot did not review" and stop.
-- Docs-only PRs that are blocked still need the owner's read. Say so once in the state file, not on every run.
