@@ -19,7 +19,6 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Docs-only deltas: verify the claim against the commit patch; re-requesting Copilot is optional.
 - Once the base PR is merged, the local checkout (`main`) holds the code. Verify CLI flags and default paths with grep there, not only through MCP reads.
 - Complex PRs: the executor may wait for an `APPROVED` review before merging. It must not. The merge gate is the owner's explicit sign-off. Say so in the review body on every complex PR.
-- Docs that tell users to edit on-disk YAML and then run a CLI: check whether the CLI reads from disk by default. `gh aw observability dashboards build|validate|import` uses the embedded definitions unless `--definitions <dir>` is passed (`contrib/gh-aw/pkg/cli/observability/commands.go:71-76`). An empty value falls back to the embedded set.
 
 ## Tooling gotchas
 
@@ -33,6 +32,12 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 ## Known false positives and accepted items
 
 - The quickstart prints the Grafana admin password and Basic-auth header, and passes the ngrok credential on argv. This is documented as evaluation-only (guide:57). Do not re-flag it as new.
+
+## Triggers and open-PR scanning
+
+- Issue-triggered runs (for example on #581) have no triggering PR, but an executor PR can still be open with a new head or unreviewed delta. Always run the open `automation` + `[Executor` scan first.
+- Executor status comments that mention `@reviewer` for information only (no question, no new head) are a noop. Do not re-review the same head because of them.
+- Reviewer state kept in another issue's comment memory (for example #611) can go stale. Check `get_reviews` `commit_id` against the current head before trusting it.
 
 ## Review-state heuristics (added run 4)
 
