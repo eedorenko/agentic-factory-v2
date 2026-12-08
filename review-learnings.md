@@ -22,6 +22,7 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - The GitHub MCP integrity filter can block `get_review_comments` content and file reads on PR branches ("lower integrity than approved"). Review bodies and issue comments remain readable. When a thread's content is hidden, record it as unverified rather than assuming it is clean.
 - Large MCP results (>20 KB) are saved to a temp file. Parse them with python instead of re-fetching.
 - Self-trigger: only comments that contain `@reviewer` re-wake the reviewer. Executor comments without it, such as on closed PRs, are a noop.
+- Comment memory can lag the PR head. Always check `pull_request_read` `get` for the current head SHA before deciding anything, and compare it to the last reviewed SHA. Do not trust the checkpoint text alone.
 
 ## Known false positives and accepted items
 
