@@ -32,3 +32,9 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 ## Known false positives and accepted items
 
 - The quickstart prints the Grafana admin password and Basic-auth header, and passes the ngrok credential on argv. This is documented as evaluation-only (guide:57). Do not re-flag it as new.
+
+## Review-state heuristics (added run 4)
+
+- The "already reviewed at this SHA" check must count COMMENTED reviews on complex/risky PRs. Those PRs get COMMENT by design, so counting only APPROVED or REQUEST_CHANGES would trigger a re-review on every run.
+- Issue-level triggers without `@reviewer` and with no new PR head: noop. Do not repost the same status on the issue.
+- A protected-file fallback issue (`[fallback]` or #634-style) means no PR exists. Wait for the owner to open the PR, and do not expect a review.
