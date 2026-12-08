@@ -16,6 +16,8 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Runnable snippets in docs that target live infrastructure: check for overwrite or destructive flags (for example, a Grafana import without `--no-import`).
 - Untested config values that the author flags (for example `max_stale`): treat as non-blocking Medium if the author acknowledges them. Human sign-off still needed.
 - Docs-only deltas: verify the claim against the commit patch; re-requesting Copilot is optional.
+- Once the base PR is merged, the local checkout (`main`) holds the code. Verify CLI flags and default paths with grep there, not only through MCP reads.
+- Complex PRs: the executor may wait for an `APPROVED` review before merging. It must not. The merge gate is the owner's explicit sign-off. Say so in the review body on every complex PR.
 
 ## Tooling gotchas
 
