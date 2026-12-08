@@ -86,6 +86,11 @@ safe-outputs:
     project: "https://github.com/users/eedorenko/projects/2"
     github-token: ${{ secrets.GH_AW_PROJECT_GITHUB_TOKEN }}
 
+observability:
+  otlp:
+    endpoint: ${{ vars.GH_AW_AZURE_MONITOR_OTLP_ENDPOINT }}
+    if-missing: ignore
+
 timeout-minutes: 10
 ---
 

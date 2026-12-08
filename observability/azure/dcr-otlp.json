@@ -1,0 +1,109 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "dataCollectionRuleName": {
+      "type": "string",
+      "defaultValue": "gh-aw-dcr",
+      "metadata": {
+        "description": "Name of the Data Collection Rule"
+      }
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Azure region for the resources"
+      }
+    },
+    "dataCollectionEndpointId": {
+      "type": "string",
+      "metadata": {
+        "description": "Resource ID of the Data Collection Endpoint"
+      }
+    },
+    "azureMonitorWorkspaceResourceId": {
+      "type": "string",
+      "metadata": {
+        "description": "Resource ID of the Azure Monitor Workspace (Prometheus store)"
+      }
+    },
+    "logAnalyticsWorkspaceResourceId": {
+      "type": "string",
+      "metadata": {
+        "description": "Resource ID of the Log Analytics Workspace (required by DCR)"
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('dataCollectionRuleName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "description": "OTLP metrics ingestion for gh-aw. Metrics-only (Phase 1).",
+        "dataCollectionEndpointId": "[parameters('dataCollectionEndpointId')]",
+        "dataSources": {
+          "otelMetrics": [
+            {
+              "streams": [
+                "Custom-Metrics-Otel"
+              ],
+              "enrichWithResourceAttributes": [
+                "*"
+              ],
+              "name": "otelMetricsDataSource"
+            }
+          ]
+        },
+        "directDataSources": {
+          "otelMetrics": [
+            {
+              "streams": [
+                "Custom-Metrics-Otel"
+              ],
+              "enrichWithResourceAttributes": [
+                "*"
+              ],
+              "name": "otelMetricsDataSourceDirect"
+            }
+          ]
+        },
+        "destinations": {
+          "monitoringAccounts": [
+            {
+              "accountResourceId": "[parameters('azureMonitorWorkspaceResourceId')]",
+              "name": "azureMonitorWorkspace"
+            }
+          ],
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[parameters('logAnalyticsWorkspaceResourceId')]",
+              "name": "logAnalyticsWorkspace"
+            }
+          ]
+        },
+        "dataFlows": [
+          {
+            "streams": [
+              "Custom-Metrics-Otel"
+            ],
+            "destinations": [
+              "azureMonitorWorkspace"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "outputs": {
+    "dataCollectionRuleId": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('dataCollectionRuleName'))]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('dataCollectionRuleName')), '2024-03-11', 'full').properties.immutableId]"
+    }
+  }
+}
