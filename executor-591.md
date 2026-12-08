@@ -1,25 +1,26 @@
 # State
 
 issue: #591
-branch: executor/591-executor-587-test-verify-durable-mode-after-gh-aw-78853-fix
-pr: created via safe output (run 44605468992), awaiting reviewer
-phase: verification
-checkpoint: wait for review; on APPROVED review call merge_pr, then verify merge + move project to Testing/Done. Address review feedback if any.
-runs: 3
+branch: executor/591-executor-587-test-verify-durable-mode-after-gh-aw-78853-fix (not present locally; no open PR)
+pr: none (fallback issue #594 closed not_planned 2026-11-27, patch no longer pending)
+phase: blocked
+checkpoint: wait for @eedorenko to choose: (1) apply prompt change manually + gh aw compile, (2) allow-protected-files / alternative delivery so executor can re-create the PR, or (3) close #591. Do not re-create the fallback issue without that decision; it expired once.
+runs: 4
 
 # Understanding
 
-#591 = Executor Durable failure notice (branch collision with open PR #590 for #587). Architect decided: no safe-output config change; prompt-only fix in "Branch And PR Rules" of executor.md and executor-durable.md (check list_pull_requests; if open PR exists use push_to_pull_request_branch, never create_pull_request). Lock files inline only a body_hash (prompt loaded via runtime-import), so I updated body_hash in both locks with a python reimplementation (sha256 of normalized body + "\n---\n" + shared/reporting.md body), validated against the pre-edit hashes. Go 1.27.3 is not downloadable, so gh aw compile is unavailable.
+#591 = Executor Durable branch-collision failure for #587 (PR #590 already merged, deliverable done). Architect decision: prompt-only fix in "Branch And PR Rules" of .github/workflows/executor.md (~line 499) and executor-durable.md (~line 398): check list_pull_requests; if open PR exists use push_to_pull_request_branch, never create_pull_request. Lock files store only body_hash (runtime-import), recomputed by python reimplementation; gh aw compile unavailable (Go 1.27.3 not downloadable). Workflow files are protected, so create_pull_request falls back to an issue.
 
 # Decisions
 
-- recreate-ref and disabling preserve-branch-name rejected (would close #590 / add hash suffix).
+- recreate-ref and disabling preserve-branch-name rejected by architect.
 
 # Failed approaches
 
-- Building external/gh-aw compiler: needs Go 1.27.3 + modules; network blocked.
+- Building external/gh-aw compiler: needs Go 1.27.3; network blocked.
+- create_pull_request with protected workflow files -> fallback issue #594, expired.
 
 # Run log
 
-- run 1-2: waited on architect.
-- run 3: implemented architect's prompt fix, committed, created PR, moved board to In Review.
+- run 3: implemented fix, fallback issue #594.
+- run 4 (2026-12-08): read orchestrator escalation; fix still absent from main; posted status, waiting on owner.
