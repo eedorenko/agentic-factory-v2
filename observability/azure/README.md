@@ -31,6 +31,10 @@ Ingestion is authenticated with the DCR Ingestion ID, so no Entra ID token and
 no `OTEL_EXPORTER_OTLP_HEADERS` are needed (the optional `Authorization` header
 in the workflow snippet below can be left unset).
 
+> **Security note:** The Ingestion ID is an ingestion credential, and
+> `setup-azure-monitor.sh` prints it to stdout. Avoid running the script in
+> shared or logged terminals/CI, and treat any captured output as sensitive.
+
 ## Setup
 
 Prerequisites: `az` logged in (Owner/Contributor on the subscription) and `gh`
