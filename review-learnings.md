@@ -45,3 +45,6 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Issue-level triggers without `@reviewer` and with no new PR head: noop. Do not repost the same status on the issue.
 - A protected-file fallback issue (`[fallback]` or #634-style) means no PR exists. Wait for the owner to open the PR, and do not expect a review.
 - Executor changes to `.github/workflows/*.md` frontmatter (toolsets, ledgers, safe-outputs) need the owner to recompile the `.lock.yml`. The executor cannot do this (Go version mismatch). Expect a fallback issue (#636-style) with no PR. Body-only edits in the same workflow need no recompile.
+- Integrity-filtered PR content (`pull-request-content ... filtered by integrity policy`) on a new PR (seen on #637, run 3): do not read the same content another way (for example local git). Do not guess. Record the PR as blocked with no verdict, and report incomplete. Do not post repeated `@reviewer` waiting comments. Each one re-wakes the reviewer and adds noise.
+- Copilot waiting threshold is 3 requests. If Copilot still has not reviewed, do not re-request. Note "Copilot did not review" and stop.
+- Docs-only PRs that are blocked still need the owner's read. Say so once in the state file, not on every run.
