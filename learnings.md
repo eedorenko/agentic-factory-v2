@@ -10,4 +10,3 @@
 - push_to_pull_request_branch needs `repo: eedorenko/agentic-factory-v2` plus pull_request_number (target '*'). Fallback PR commits can be cherry-picked from remote-tracking refs onto the canonical branch.
 - #639 closed out: Run B = confirm MERGED via pull_request_read, npm test + check README badges on origin/main, then update_project Testing and Done.
 - node:http handlers: always guard `new URL(req.url, base)` with try/catch (e.g. `//[/` throws and crashes the server). Test malformed targets with raw net sockets, since http.request normalizes paths.
-- resolvePort-style env parsing: Number.parseInt truncates '0.5' to 0 (binds random port). Validate whole string with /^\d+$/ and 1-65535, else default. Reviewer (#665) flagged this; test bad values like '0.5','1e3','80abc','0'.
