@@ -48,6 +48,8 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Comment memory may track only one PR while several executor PRs are open (for example #614 and #637 on run 4). Always run the open `automation` + `[Executor` scan, then compare each PR's head with its latest review `commit_id`.
 - Reviews that rest on blocked reads are not valid for the merge gate. If an APPROVED review sits on a head whose content the filter blocks, it does not cover the current head. Post COMMENT on the new head and name the human owner.
 - Fallback-to-main cherry-picks (#641 into #637) change the head with a commit the reviewer may not be able to read. Do not carry an APPROVED review across the head change. Re-review the new head and name the owner.
+- Concurrent reviewer runs can overlap on the same PR (#666: run 48371892475 posted its Copilot checkpoint about a minute after run 48371899181 started). Before `add_reviewer` or posting a checkpoint, re-read the PR's latest a-factory-bot comments. If a checkpoint from the last few minutes already covers the head, call noop.
+- `pull_request_read` `get` and `list_pull_requests` with `fields` do not return `requested_reviewers` in this runtime. Confirm a Copilot request from the checkpoint comment or the `add_reviewer` result, not from the PR object.
 
 ## Review-state heuristics (added run 4)
 
