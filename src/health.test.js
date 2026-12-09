@@ -57,6 +57,9 @@ test('resolvePort reads PORT and falls back to default', () => {
   assert.strictEqual(resolvePort({}), DEFAULT_PORT);
   assert.strictEqual(resolvePort({ PORT: 'abc' }), DEFAULT_PORT);
   assert.strictEqual(resolvePort({ PORT: '70000' }), DEFAULT_PORT);
+  for (const bad of ['0.5', '3000abc', '0', '-1', '', '1e3']) {
+    assert.strictEqual(resolvePort({ PORT: bad }), DEFAULT_PORT, `PORT=${bad}`);
+  }
 });
 
 test('resolvePort rejects non-integer and out-of-range values', () => {
