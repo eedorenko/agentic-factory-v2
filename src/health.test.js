@@ -59,6 +59,15 @@ test('resolvePort reads PORT and falls back to default', () => {
   assert.strictEqual(resolvePort({ PORT: '70000' }), DEFAULT_PORT);
 });
 
+test('resolvePort rejects non-integer and out-of-range values', () => {
+  for (const bad of ['0.5', '3000.7', '0', '-1', '1e3', '80abc', '', ' ', '65536']) {
+    assert.strictEqual(resolvePort({ PORT: bad }), DEFAULT_PORT, `PORT=${JSON.stringify(bad)}`);
+  }
+  assert.strictEqual(resolvePort({ PORT: '1' }), 1);
+  assert.strictEqual(resolvePort({ PORT: '65535' }), 65535);
+  assert.strictEqual(resolvePort({ PORT: ' 3000 ' }), 3000);
+});
+
 test('real server answers /healthz end to end', async () => {
   const server = createHealthServer();
   await new Promise((resolve) => server.listen(0, resolve));
