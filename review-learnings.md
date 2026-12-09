@@ -21,6 +21,10 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Once the base PR is merged, the local checkout (`main`) holds the code. Verify CLI flags and default paths with grep there, not only through MCP reads.
 - Complex PRs: the executor may wait for an `APPROVED` review before merging. It must not. The merge gate is the owner's explicit sign-off. Say so in the review body on every complex PR.
 
+- Env port parsing (PORT, default 8080): Copilot flagged `PORT=0.5` → `0` on #666. Validate the whole string (digits only, 1–65535) before converting. Malformed values fall back to the default. `parseInt('0.5',10)` is 0 and `Number('0.5')` is 0.5 in node, so the two differ.
+- `complex` PRs: the merge gate is the owner's explicit sign-off. Say so in the review body on every COMMENT. The executor should not wait for an APPROVED review (#666, run 4).
+- Copilot's "resolved since last review" list is a useful signal when the diff is blocked. It is not a reviewer read, so it does not justify an APPROVED review on its own.
+
 ## Tooling gotchas
 
 - The GitHub MCP integrity filter can block `get_review_comments` content and file reads on PR branches ("lower integrity than approved"). Review bodies and issue comments remain readable. When a thread's content is hidden, record it as unverified rather than assuming it is clean.
@@ -30,6 +34,7 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Large MCP outputs are saved to a temp file that begins with non-JSON preamble text. Parse them with `json.JSONDecoder().raw_decode` from the first `{` or `[`. Plain `json.loads` fails on the trailing text.
 - Memory-sync comments copy the memory text verbatim. If that text contains the reviewer's @-handle, the sync comment re-wakes the reviewer (seen on #588, run 4). Write "the reviewer" in memory notes instead.
 - Large MCP results (>20 KB) are saved to a temp file. Parse them with python instead of re-fetching.
+- When the integrity filter blocks PR content, inline review comments need `path` and `line` from a readable diff. Without them, put findings in the review body only (#666, run 4).
 - Self-trigger: only comments that contain `@reviewer` re-wake the reviewer. Executor comments without it, such as on closed PRs, are a noop.
 - Comment memory can lag the PR head. Always check `pull_request_read` `get` for the current head SHA before deciding anything, and compare it to the last reviewed SHA. Do not trust the checkpoint text alone.
 - Reviews can exist that comment memory does not record (a reviewer run may post without syncing its state). Before acting, run `get_reviews` and match `commit_id` to the head. If a review already covers the head, do not re-review.
