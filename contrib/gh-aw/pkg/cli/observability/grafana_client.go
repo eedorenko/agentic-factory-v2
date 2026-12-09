@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-// Minimal Grafana HTTP client for `dashboards import` (spec sections 8.4 and 8.5). It contacts
+// Minimal Grafana HTTP client for `dashboards deploy` (spec sections 8.4 and 8.5). It contacts
 // only the host of the base URL, applies a request timeout, never follows redirects, and keeps
 // the token out of every message it produces (OBS-038, OBS-041).
 
@@ -178,14 +178,48 @@ func (c *Client) EnsureFolder(ctx context.Context, title string) (string, error)
 	return created.UID, nil
 }
 
-// withDatasource points the `ds` variable of a dashboard at the chosen Prometheus data source.
-func withDatasource(dashboard map[string]any, datasourceUID string) {
+// withDatasource points the `ds` variable of a dashboard at the chosen data source. When
+// datasourceType differs from "prometheus" it also patches the variable filter and every
+// datasource reference in panels and targets so the dashboard works with that plugin type.
+func withDatasource(dashboard map[string]any, datasourceUID, datasourceType string) {
 	templating, _ := dashboard["templating"].(map[string]any)
 	list, _ := templating["list"].([]any)
 	for _, item := range list {
 		v, _ := item.(map[string]any)
 		if v["name"] == "ds" {
 			v["current"] = map[string]any{"text": datasourceUID, "value": datasourceUID}
+			if datasourceType != "prometheus" {
+				v["query"] = datasourceType
+			}
+		}
+	}
+	if datasourceType != "prometheus" {
+		patchDatasourceType(dashboard, datasourceType)
+	}
+}
+
+// patchDatasourceType rewrites every datasource reference from "prometheus" to the given type.
+func patchDatasourceType(dashboard map[string]any, dsType string) {
+	for _, p := range asMapList(dashboard["panels"]) {
+		patchDSRef(p, dsType)
+		// Row panels contain nested panels.
+		for _, nested := range asMapList(p["panels"]) {
+			patchDSRef(nested, dsType)
+		}
+	}
+}
+
+func patchDSRef(panel map[string]any, dsType string) {
+	if ds, ok := panel["datasource"].(map[string]any); ok {
+		if ds["type"] == "prometheus" {
+			ds["type"] = dsType
+		}
+	}
+	for _, t := range asMapList(panel["targets"]) {
+		if ds, ok := t["datasource"].(map[string]any); ok {
+			if ds["type"] == "prometheus" {
+				ds["type"] = dsType
+			}
 		}
 	}
 }
@@ -211,9 +245,9 @@ func ParseDashboard(data []byte) (ImportedDashboard, error) {
 	return ImportedDashboard{UID: uid, Title: title, JSON: doc}, nil
 }
 
-// ImportDashboard overwrites the dashboard by uid, so a second run with the same inputs leaves
+// DeployDashboard overwrites the dashboard by uid, so a second run with the same inputs leaves
 // Grafana unchanged (OBS-039). It returns the dashboard URL.
-func (c *Client) ImportDashboard(ctx context.Context, d ImportedDashboard, folderUID, datasourceUID string) (string, error) {
+func (c *Client) DeployDashboard(ctx context.Context, d ImportedDashboard, folderUID, datasourceUID, datasourceType string) (string, error) {
 	// Round-trip through JSON so the caller's copy is never modified.
 	raw, err := json.Marshal(d.JSON)
 	if err != nil {
@@ -223,12 +257,12 @@ func (c *Client) ImportDashboard(ctx context.Context, d ImportedDashboard, folde
 	if err := json.Unmarshal(raw, &copied); err != nil {
 		return "", err
 	}
-	withDatasource(copied, datasourceUID)
+	withDatasource(copied, datasourceUID, datasourceType)
 	body := map[string]any{
 		"dashboard": copied,
 		"folderUid": folderUID,
 		"overwrite": true,
-		"message":   "gh aw observability dashboards import",
+		"message":   "gh aw observability dashboards deploy",
 	}
 	if err := c.api(ctx, http.MethodPost, "/api/dashboards/db", body, nil); err != nil {
 		return "", err
@@ -267,14 +301,14 @@ type QueryRow struct {
 	Dashboard, Panel, Tier, Status, Detail string
 }
 
-func (c *Client) runQuery(ctx context.Context, datasourceUID, expr string) (status, detail string) {
+func (c *Client) runQuery(ctx context.Context, datasourceUID, datasourceType, expr string) (status, detail string) {
 	now := time.Now().UnixMilli()
 	body := map[string]any{
 		"from": fmt.Sprint(now - 7*24*3600*1000),
 		"to":   fmt.Sprint(now),
 		"queries": []any{map[string]any{
 			"refId":         "A",
-			"datasource":    map[string]any{"type": "prometheus", "uid": datasourceUID},
+			"datasource":    map[string]any{"type": datasourceType, "uid": datasourceUID},
 			"expr":          substituteVariables(expr),
 			"instant":       true,
 			"range":         false,
@@ -325,7 +359,7 @@ func asMapList(v any) []map[string]any {
 }
 
 // VerifyQueries runs every variable and panel query of the dashboards and returns one row per query.
-func (c *Client) VerifyQueries(ctx context.Context, datasourceUID string, dashboards []ImportedDashboard) []QueryRow {
+func (c *Client) VerifyQueries(ctx context.Context, datasourceUID, datasourceType string, dashboards []ImportedDashboard) []QueryRow {
 	var rows []QueryRow
 	for _, d := range dashboards {
 		templating, _ := d.JSON["templating"].(map[string]any)
@@ -336,7 +370,7 @@ func (c *Client) VerifyQueries(ctx context.Context, datasourceUID string, dashbo
 			definition, _ := v["definition"].(string)
 			row := QueryRow{Dashboard: d.Title, Panel: fmt.Sprintf("variable $%v", v["name"]), Tier: "-"}
 			if m := labelValuesPattern.FindStringSubmatch(definition); m != nil {
-				row.Status, row.Detail = c.runQuery(ctx, datasourceUID, fmt.Sprintf("count by (%s) (%s)", m[2], m[1]))
+				row.Status, row.Detail = c.runQuery(ctx, datasourceUID, datasourceType, fmt.Sprintf("count by (%s) (%s)", m[2], m[1]))
 			} else {
 				row.Status, row.Detail = StatusError, "cannot parse "+definition
 			}
@@ -365,7 +399,7 @@ func (c *Client) VerifyQueries(ctx context.Context, datasourceUID string, dashbo
 					name += fmt.Sprintf(" [%v]", t["refId"])
 				}
 				row := QueryRow{Dashboard: d.Title, Panel: name, Tier: tier}
-				row.Status, row.Detail = c.runQuery(ctx, datasourceUID, expr)
+				row.Status, row.Detail = c.runQuery(ctx, datasourceUID, datasourceType, expr)
 				rows = append(rows, row)
 			}
 		}
@@ -424,19 +458,57 @@ type MetricNameCheck struct {
 
 var metricPrefix = regexp.MustCompile(`^(gh_aw[._]|gen_ai[._])`)
 
+// queryMetricNames sends a PromQL query through /api/ds/query to list metric names matching
+// the gh_aw_* and gen_ai_* prefixes. It returns nil on any error (graceful degradation).
+func (c *Client) queryMetricNames(ctx context.Context, datasourceUID, datasourceType string) []string {
+	now := time.Now().UnixMilli()
+	body := map[string]any{
+		"from": fmt.Sprint(now - 7*24*3600*1000),
+		"to":   fmt.Sprint(now),
+		"queries": []any{map[string]any{
+			"refId":         "A",
+			"datasource":    map[string]any{"type": datasourceType, "uid": datasourceUID},
+			"expr":          `count by(__name__) ({__name__=~"gh_aw_.*|gen_ai_.*"})`,
+			"instant":       true,
+			"range":         false,
+			"intervalMs":    60000,
+			"maxDataPoints": 100,
+		}},
+	}
+	var res struct {
+		Results map[string]struct {
+			Frames []struct {
+				Schema struct {
+					Fields []struct {
+						Labels map[string]string `json:"labels"`
+					} `json:"fields"`
+				} `json:"schema"`
+			} `json:"frames"`
+		} `json:"results"`
+	}
+	if err := c.api(ctx, http.MethodPost, "/api/ds/query", body, &res); err != nil {
+		return nil
+	}
+	var names []string
+	for _, f := range res.Results["A"].Frames {
+		for _, field := range f.Schema.Fields {
+			if n := field.Labels["__name__"]; n != "" {
+				names = append(names, n)
+			}
+		}
+	}
+	return names
+}
+
 // CheckMetricNames lists which expected metric names exist in the data source. It returns nil
 // when the list cannot be read.
-func (c *Client) CheckMetricNames(ctx context.Context, datasourceUID string) *MetricNameCheck {
-	var res struct {
-		Data []string `json:"data"`
-	}
-	path := "/api/datasources/proxy/uid/" + url.PathEscape(datasourceUID) + "/api/v1/label/__name__/values"
-	if err := c.api(ctx, http.MethodGet, path, nil, &res); err != nil {
+func (c *Client) CheckMetricNames(ctx context.Context, datasourceUID, datasourceType string) *MetricNameCheck {
+	found := c.queryMetricNames(ctx, datasourceUID, datasourceType)
+	if found == nil {
 		return nil
 	}
 	present := map[string]bool{}
-	var extra []string
-	for _, n := range res.Data {
+	for _, n := range found {
 		if metricPrefix.MatchString(n) {
 			present[n] = true
 		}
@@ -451,7 +523,8 @@ func (c *Client) CheckMetricNames(ctx context.Context, datasourceUID string) *Me
 		}
 		check.Lines = append(check.Lines, fmt.Sprintf("%s  %s  %s", state, m.tier, m.name))
 	}
-	for _, n := range res.Data {
+	var extra []string
+	for _, n := range found {
 		if metricPrefix.MatchString(n) && !known[n] {
 			extra = append(extra, n)
 		}
