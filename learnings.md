@@ -9,3 +9,4 @@
 - Lock names for list_workflow_runs: <agent>.lock.yml (triager, executor, reviewer, architect, orchestrator).
 - push_to_pull_request_branch needs `repo: eedorenko/agentic-factory-v2` plus pull_request_number (target '*'). Fallback PR commits can be cherry-picked from remote-tracking refs onto the canonical branch.
 - #639 closed out: Run B = confirm MERGED via pull_request_read, npm test + check README badges on origin/main, then update_project Testing and Done.
+- Before merge_pr, read the APPROVED review body and recent orchestrator/reviewer comments: an approval based on get_commit reads after an integrity-filter block is judged invalid (#639/#640). When in doubt, ask the owner before merging.
