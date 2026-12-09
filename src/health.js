@@ -34,8 +34,10 @@ function createHealthServer() {
 }
 
 function resolvePort(env = process.env) {
-  const parsed = Number.parseInt(env.PORT, 10);
-  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 65535 ? parsed : DEFAULT_PORT;
+  const raw = typeof env.PORT === 'string' ? env.PORT.trim() : '';
+  if (!/^\d+$/.test(raw)) return DEFAULT_PORT;
+  const parsed = Number(raw);
+  return parsed >= 1 && parsed <= 65535 ? parsed : DEFAULT_PORT;
 }
 
 module.exports = { HEALTH_PATH, DEFAULT_PORT, handleRequest, createHealthServer, resolvePort };
