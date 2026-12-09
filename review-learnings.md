@@ -6,6 +6,7 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 
 - Executor PRs: title `[Executor #N] ...`, label `automation`, branch `executor/<issue>-<slug>`.
 - Fallback PRs are titled `[fallback] [Executor #N] ...` and duplicate the main PR. Recommend closing them, not merging them.
+- A fallback PR can later be cherry-picked onto the main PR branch (#641 into #637, head `72ece34`). Decide on the current head SHA, not on the title or the fallback PR.
 - Review-branch PRs titled `[review] [Executor #N] ...` (for example #617) carry the `needs-review` label, not `automation`. They fall outside the reviewer's open-PR filter. Treat them as duplicates of the main PR and skip them.
 - Executor fix-ups land as new commits on the same branch. Review only the delta (`git show <sha>`) unless the delta touches code paths that were not reviewed before.
 - Test command: `npm test` (`node --test src/**/*.test.js`).
@@ -44,6 +45,9 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Orchestrator nudges on closed issues that tell the reviewer not to post memory-sync or no-op comments are binding. Honor them and call noop. Memory-sync comments on closed issues cause a loop with the Executor.
 - Reviewer state kept in another issue's comment memory (for example #611) can go stale. Check `get_reviews` `commit_id` against the current head before trusting it.
 - Comment memory may track only one PR while several executor PRs are open (for example #614 and #637 on run 4). Always run the open `automation` + `[Executor` scan, then compare each PR's head with its latest review `commit_id`.
+- A PR's `updated_at` can move from a comment-memory sync with no new head. Check the head with `pull_request_read` `get` before deciding anything.
+- An executor status comment that cites the reviewer in backticks, to point at an earlier comment, is informational. It is not a request. Noop.
+- When an earlier APPROVED review turns out to rest on a blocked read, post a correction on the issue. It should name the head the approval covers, the read path problem, and the owner action. Do not change the PR verdict on a merged PR.
 - Reviews that rest on blocked reads are not valid for the merge gate. If an APPROVED review sits on a head whose content the filter blocks, it does not cover the current head. Post COMMENT on the new head and name the human owner.
 
 ## Review-state heuristics (added run 4)
