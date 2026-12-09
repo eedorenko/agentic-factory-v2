@@ -1,5 +1,11 @@
 # Agentic Factory
 
+[![Triager](https://github.com/eedorenko/agentic-factory-v2/actions/workflows/triager.lock.yml/badge.svg)](https://github.com/eedorenko/agentic-factory-v2/actions/workflows/triager.lock.yml)
+[![Executor](https://github.com/eedorenko/agentic-factory-v2/actions/workflows/executor.lock.yml/badge.svg)](https://github.com/eedorenko/agentic-factory-v2/actions/workflows/executor.lock.yml)
+[![Reviewer](https://github.com/eedorenko/agentic-factory-v2/actions/workflows/reviewer.lock.yml/badge.svg)](https://github.com/eedorenko/agentic-factory-v2/actions/workflows/reviewer.lock.yml)
+[![Architect](https://github.com/eedorenko/agentic-factory-v2/actions/workflows/architect.lock.yml/badge.svg)](https://github.com/eedorenko/agentic-factory-v2/actions/workflows/architect.lock.yml)
+[![Orchestrator](https://github.com/eedorenko/agentic-factory-v2/actions/workflows/orchestrator.lock.yml/badge.svg)](https://github.com/eedorenko/agentic-factory-v2/actions/workflows/orchestrator.lock.yml)
+
 Copilot-first agentic software factory experiment.
 
 ## Goal
