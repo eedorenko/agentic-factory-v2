@@ -1,0 +1,1 @@
+{"id":"ldg-6ba1f6f2-75e4-44f2-873c-a3e0a415144d","parents":["sha256:4cace1901251c2a014f6e4f474d13dd6fc0ddea7c6e030a3300704aea9eb7cca"],"payload":{"id":"ldg-97a5775e-3998-477e-86cb-316dcd1efbe6","key":"584","operation":"delete"},"sha":"sha256:086883ba21d9f9454b44089c19bebe577b3eb30065bc9933453db730e8fe817b","timestamp":"2026-12-09T04:28:19.965Z","type":"ledger_append","version":1}
