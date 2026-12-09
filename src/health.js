@@ -1,0 +1,36 @@
+const http = require('node:http');
+
+const HEALTH_PATH = '/healthz';
+const DEFAULT_PORT = 8080;
+
+function sendJson(res, status, body, extraHeaders = {}) {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, {
+    'Content-Type': 'application/json',
+    'Content-Length': Buffer.byteLength(payload),
+    ...extraHeaders,
+  });
+  res.end(payload);
+}
+
+function handleRequest(req, res) {
+  const pathname = new URL(req.url, 'http://localhost').pathname;
+  if (pathname !== HEALTH_PATH) {
+    return sendJson(res, 404, { error: 'not found' });
+  }
+  if (req.method !== 'GET') {
+    return sendJson(res, 405, { error: 'method not allowed' }, { Allow: 'GET' });
+  }
+  return sendJson(res, 200, { status: 'healthy' });
+}
+
+function createHealthServer() {
+  return http.createServer(handleRequest);
+}
+
+function resolvePort(env = process.env) {
+  const parsed = Number.parseInt(env.PORT, 10);
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 65535 ? parsed : DEFAULT_PORT;
+}
+
+module.exports = { HEALTH_PATH, DEFAULT_PORT, handleRequest, createHealthServer, resolvePort };
