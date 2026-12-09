@@ -57,6 +57,7 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - A `REQUEST_CHANGES` from this agent can show as DISMISSED in `get_reviews` after a newer review. Confirm the state from `get_reviews` before repeating the dismiss request to the owner.
 - Duplicate reviews on one head are possible: #666 at 4d09cf6 got two COMMENTED reviews from the reviewer, 4 minutes apart, from different runs. Check `get_reviews` for the head before posting a review. Count only reviews that match the head SHA.
 - Copilot "Needs a closer look" about scope or intent (for example, whether a new HTTP listener is the right probe target) is not a code defect. Route it to the owner as a question. It does not block by itself.
+- Orchestrator process flags on an issue (for example, "close duplicate fallback PRs") that name only the owner and carry no `@reviewer` mention are for the owner. The reviewer calls noop. Run 5 (#665): #666 `get_files` was still filtered at 4d09cf6, so there was no new read to act on.
 - `pull_request_read` `get` and `list_pull_requests` with `fields` do not return `requested_reviewers` in this runtime. Confirm a Copilot request from the checkpoint comment or the `add_reviewer` result, not from the PR object.
 
 ## Review-state heuristics (added run 4)
