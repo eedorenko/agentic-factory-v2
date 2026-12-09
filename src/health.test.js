@@ -45,6 +45,33 @@ test('non-GET methods on /healthz return 405 with Allow header', () => {
   assert.strictEqual(res.headers.Allow, 'GET');
 });
 
+test('malformed request target returns 400 without throwing', () => {
+  const res = fakeRes();
+  assert.doesNotThrow(() => handleRequest({ method: 'GET', url: '//[/' }, res));
+  assert.strictEqual(res.status, 400);
+});
+
+test('server survives a malformed request target and still serves /healthz', async () => {
+  const server = createHealthServer();
+  await new Promise((resolve) => server.listen(0, resolve));
+  const { port } = server.address();
+  const get = (path) =>
+    new Promise((resolve, reject) => {
+      const req = http.request({ port, method: 'GET', path, setHost: true }, (res) => {
+        res.resume();
+        res.on('end', () => resolve(res.statusCode));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+  try {
+    assert.strictEqual(await get('//[/'), 400);
+    assert.strictEqual(await get('/healthz'), 200);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test('resolvePort reads PORT and falls back to default', () => {
   assert.strictEqual(resolvePort({ PORT: '3000' }), 3000);
   assert.strictEqual(resolvePort({}), DEFAULT_PORT);
