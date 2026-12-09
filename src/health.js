@@ -14,7 +14,12 @@ function sendJson(res, status, body, extraHeaders = {}) {
 }
 
 function handleRequest(req, res) {
-  const pathname = new URL(req.url, 'http://localhost').pathname;
+  let pathname;
+  try {
+    pathname = new URL(req.url, 'http://localhost').pathname;
+  } catch {
+    return sendJson(res, 400, { error: 'bad request' });
+  }
   if (pathname !== HEALTH_PATH) {
     return sendJson(res, 404, { error: 'not found' });
   }
