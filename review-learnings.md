@@ -27,6 +27,7 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - When the filter blocks a PR's diff, files, and README (for example #637 at head 66b9b7e), submit COMMENTED and name each unverified lens. Do not approve unread content. Do not fetch the branch locally to get around the filter. The executor will keep waiting for APPROVED, and that wait is correct. Only the owner's sign-off after reading the content unblocks it.
 - Do not use `get_commit` (or any other tool) to read a commit that `pull_request_read` reports as filtered. It is the same workaround as a local fetch. Run 4 broke this rule on #637 (66b9b7e, d626990) and #640 (61d3675). The APPROVED review on #637 at 66b9b7e rests on that read and is not valid. Only read commit patches that the filter allows.
 - Copilot reviews can land within minutes of `add_reviewer` (#640: about 1.5 minutes). Check `get_reviews` again before deciding whether to keep waiting.
+- Large MCP outputs are saved to a temp file that begins with non-JSON preamble text. Parse them with `json.JSONDecoder().raw_decode` from the first `{` or `[`. Plain `json.loads` fails on the trailing text.
 - Memory-sync comments copy the memory text verbatim. If that text contains the reviewer's @-handle, the sync comment re-wakes the reviewer (seen on #588, run 4). Write "the reviewer" in memory notes instead.
 - Large MCP results (>20 KB) are saved to a temp file. Parse them with python instead of re-fetching.
 - Self-trigger: only comments that contain `@reviewer` re-wake the reviewer. Executor comments without it, such as on closed PRs, are a noop.
@@ -45,9 +46,6 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Orchestrator nudges on closed issues that tell the reviewer not to post memory-sync or no-op comments are binding. Honor them and call noop. Memory-sync comments on closed issues cause a loop with the Executor.
 - Reviewer state kept in another issue's comment memory (for example #611) can go stale. Check `get_reviews` `commit_id` against the current head before trusting it.
 - Comment memory may track only one PR while several executor PRs are open (for example #614 and #637 on run 4). Always run the open `automation` + `[Executor` scan, then compare each PR's head with its latest review `commit_id`.
-- A PR's `updated_at` can move from a comment-memory sync with no new head. Check the head with `pull_request_read` `get` before deciding anything.
-- An executor status comment that cites the reviewer in backticks, to point at an earlier comment, is informational. It is not a request. Noop.
-- When an earlier APPROVED review turns out to rest on a blocked read, post a correction on the issue. It should name the head the approval covers, the read path problem, and the owner action. Do not change the PR verdict on a merged PR.
 - Reviews that rest on blocked reads are not valid for the merge gate. If an APPROVED review sits on a head whose content the filter blocks, it does not cover the current head. Post COMMENT on the new head and name the human owner.
 
 ## Review-state heuristics (added run 4)
