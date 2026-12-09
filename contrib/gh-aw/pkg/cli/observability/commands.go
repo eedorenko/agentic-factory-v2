@@ -23,7 +23,7 @@ var log = logger.New("cli:observability")
 // Exit codes (OBS-033).
 const (
 	ExitOK      = 0
-	ExitFailure = 1 // a validation, generation or deploy failure
+	ExitFailure = 1 // a validation, generation or import failure
 	ExitUsage   = 2
 )
 
@@ -51,7 +51,7 @@ func (e Env) get(key string) string {
 type IO struct {
 	Stdout, Stderr io.Writer
 	Env            Env
-	Timeout        time.Duration // deploy request timeout; zero means DefaultTimeout
+	Timeout        time.Duration // import request timeout; zero means DefaultTimeout
 }
 
 func (c IO) outf(format string, args ...any) { fmt.Fprintf(c.Stdout, format+"\n", args...) }
@@ -293,13 +293,12 @@ func Validate(c IO, o ValidateOptions) (int, error) {
 	return ExitOK, nil
 }
 
-// ---------------------------------------------------------------- deploy
+// ---------------------------------------------------------------- import
 
-// DeployOptions are the flags of `deploy`.
-type DeployOptions struct {
+// ImportOptions are the flags of `import`.
+type ImportOptions struct {
 	URL               string
 	DatasourceUID     string
-	DatasourceType    string
 	Folder            string
 	Definitions       string
 	From              string
@@ -308,9 +307,9 @@ type DeployOptions struct {
 	AllowInsecureHTTP bool
 }
 
-// dashboardsToDeploy parses <from>/dashboards/*.json, or generates the dashboards. It fails
+// dashboardsToImport parses <from>/dashboards/*.json, or generates the dashboards. It fails
 // before any request is made (OBS-040).
-func dashboardsToDeploy(c IO, o DeployOptions) ([]ImportedDashboard, error) {
+func dashboardsToImport(c IO, o ImportOptions) ([]ImportedDashboard, error) {
 	if o.From != "" {
 		dir := filepath.Join(resolve(c.Env, o.From), "dashboards")
 		entries, _ := os.ReadDir(dir)
@@ -365,8 +364,8 @@ func dashboardsToDeploy(c IO, o DeployOptions) ([]ImportedDashboard, error) {
 	return out, nil
 }
 
-// Deploy pushes dashboards to Grafana. The token comes from GRAFANA_TOKEN only and is never printed (OBS-038).
-func Deploy(ctx context.Context, c IO, o DeployOptions) (int, error) {
+// Import pushes dashboards to Grafana. The token comes from GRAFANA_TOKEN only and is never printed (OBS-038).
+func Import(ctx context.Context, c IO, o ImportOptions) (int, error) {
 	if o.From != "" && o.Definitions != "" {
 		return ExitUsage, usagef("--from and --definitions cannot be combined")
 	}
@@ -376,7 +375,6 @@ func Deploy(ctx context.Context, c IO, o DeployOptions) (int, error) {
 	folder := orDefault(o.Folder, DefaultFolder)
 	rawURL := orDefault(o.URL, c.Env.get("GRAFANA_URL"))
 	datasourceUID := orDefault(o.DatasourceUID, c.Env.get("PROM_DS_UID"))
-	datasourceType := orDefault(o.DatasourceType, orDefault(c.Env.get("GRAFANA_DS_TYPE"), "prometheus"))
 	token := c.Env.get("GRAFANA_TOKEN")
 	if !o.DryRun {
 		switch {
@@ -396,7 +394,7 @@ func Deploy(ctx context.Context, c IO, o DeployOptions) (int, error) {
 		}
 	}
 
-	dashboards, err := dashboardsToDeploy(c, o)
+	dashboards, err := dashboardsToImport(c, o)
 	if err != nil {
 		reportError(c, err)
 		return ExitFailure, nil
@@ -408,7 +406,7 @@ func Deploy(ctx context.Context, c IO, o DeployOptions) (int, error) {
 		return ExitOK, nil
 	}
 
-	log.Printf("Deploying %d dashboards into folder %q at %s", len(dashboards), folder, baseURL)
+	log.Printf("Importing %d dashboards into folder %q at %s", len(dashboards), folder, baseURL)
 	client := NewClient(baseURL, token, c.Timeout)
 	folderUID, err := client.EnsureFolder(ctx, folder)
 	if err != nil {
@@ -417,7 +415,7 @@ func Deploy(ctx context.Context, c IO, o DeployOptions) (int, error) {
 	}
 	failed := 0
 	for _, d := range dashboards {
-		link, err := client.DeployDashboard(ctx, d, folderUID, datasourceUID, datasourceType)
+		link, err := client.ImportDashboard(ctx, d, folderUID, datasourceUID)
 		if err != nil {
 			failed++
 			c.outf("FAILED  %s: %s", d.Title, err)
@@ -428,13 +426,13 @@ func Deploy(ctx context.Context, c IO, o DeployOptions) (int, error) {
 
 	verifyErrors := 0
 	if o.Verify {
-		rows := client.VerifyQueries(ctx, datasourceUID, datasourceType, dashboards)
+		rows := client.VerifyQueries(ctx, datasourceUID, dashboards)
 		verifyErrors = CountErrors(rows)
 		c.outf("")
 		for _, line := range FormatRows(rows) {
 			c.outf("%s", line)
 		}
-		if names := client.CheckMetricNames(ctx, datasourceUID, datasourceType); names != nil {
+		if names := client.CheckMetricNames(ctx, datasourceUID); names != nil {
 			c.outf("\nMetric names expected by the dashboards:")
 			for _, line := range names.Lines {
 				c.outf("%s", line)

@@ -99,15 +99,6 @@ func (g *fakeGrafana) handle(w http.ResponseWriter, r *http.Request) {
 		_ = json.Unmarshal(buf.Bytes(), &body)
 		expr, _ := body.Queries[0]["expr"].(string)
 		switch {
-		case strings.Contains(expr, `__name__=~`):
-			g.send(w, http.StatusOK, map[string]any{"results": map[string]any{"A": map[string]any{
-				"frames": []any{map[string]any{
-					"schema": map[string]any{"fields": []any{
-						map[string]any{"name": "Value", "labels": map[string]any{"__name__": "gh_aw.job.duration"}},
-					}},
-					"data": map[string]any{"values": []any{[]any{1}}},
-				}},
-			}}})
 		case strings.Contains(expr, "gh_aw.otlp.export.failures"):
 			g.send(w, http.StatusOK, map[string]any{"results": map[string]any{"A": map[string]any{"error": "parse error"}}})
 		case strings.Contains(expr, "gh_aw.ai.credits.usage"):
@@ -115,6 +106,8 @@ func (g *fakeGrafana) handle(w http.ResponseWriter, r *http.Request) {
 		default:
 			g.send(w, http.StatusOK, map[string]any{"results": map[string]any{"A": map[string]any{"frames": []any{map[string]any{"data": map[string]any{"values": []any{[]any{1}}}}}}}})
 		}
+	case strings.HasPrefix(r.URL.Path, "/api/datasources/proxy/uid/"):
+		g.send(w, http.StatusOK, map[string]any{"data": []string{"gh_aw.job.duration"}})
 	default:
 		g.send(w, http.StatusNotFound, map[string]string{"message": "not found"})
 	}
@@ -161,10 +154,10 @@ func runValidate(t *testing.T, o ValidateOptions) result {
 	return finish(code, err, out, errBuf)
 }
 
-func runDeploy(t *testing.T, env map[string]string, o DeployOptions) result {
+func runImport(t *testing.T, env map[string]string, o ImportOptions) result {
 	t.Helper()
 	c, out, errBuf := testIO(t, env)
-	code, err := Deploy(context.Background(), c, o)
+	code, err := Import(context.Background(), c, o)
 	return finish(code, err, out, errBuf)
 }
 
@@ -245,8 +238,8 @@ func TestEverySubcommandAcceptsDefinitionsAndTheDefaultIsTheEmbeddedSet(t *testi
 	dir := customDefinitions(t, definitionsFile, "unit: percentunit", "unit: percentunit")
 	assert.Equal(t, ExitOK, runValidate(t, ValidateOptions{Definitions: dir}).code)
 	assert.Equal(t, ExitOK, runBuild(t, BuildOptions{Definitions: dir, Output: t.TempDir()}).code)
-	assert.Equal(t, ExitOK, runDeploy(t, nil, DeployOptions{Definitions: dir, DryRun: true}).code)
-	embedded := runDeploy(t, nil, DeployOptions{DryRun: true})
+	assert.Equal(t, ExitOK, runImport(t, nil, ImportOptions{Definitions: dir, DryRun: true}).code)
+	embedded := runImport(t, nil, ImportOptions{DryRun: true})
 	assert.Len(t, strings.Split(strings.TrimSpace(embedded.out), "\n"), 7)
 }
 
@@ -422,26 +415,26 @@ func TestValidateRejectsCrossFieldErrorsWithFileAndLocation(t *testing.T) {
 	assert.Regexp(t, `(?m)^slis\.yaml: .*cannot read`, missing.err)
 }
 
-// ---------------------------------------------------------------- deploy (T-OBS-037 to 042)
+// ---------------------------------------------------------------- import (T-OBS-037 to 042)
 
-func deployEnv() map[string]string { return map[string]string{"GRAFANA_TOKEN": testToken} }
+func importEnv() map[string]string { return map[string]string{"GRAFANA_TOKEN": testToken} }
 
-func TestDeployDryRunListsUIDTitleAndFolderAndMakesNoRequest(t *testing.T) {
+func TestImportDryRunListsUIDTitleAndFolderAndMakesNoRequest(t *testing.T) {
 	t.Parallel()
 
 	g := newFakeGrafana(t, "", false)
-	r := runDeploy(t, deployEnv(), DeployOptions{URL: g.server.URL, DatasourceUID: "prom", Folder: "Ops", DryRun: true})
+	r := runImport(t, importEnv(), ImportOptions{URL: g.server.URL, DatasourceUID: "prom", Folder: "Ops", DryRun: true})
 	assert.Equal(t, ExitOK, r.code)
 	assert.Contains(t, r.out, "gh-aw-slo-overview\tgh-aw / SLO Overview\tOps\n")
 	assert.Zero(t, g.count(func(recordedRequest) bool { return true }))
 }
 
-func TestDeployCreatesTheFolderDeploysEveryDashboardAndIsIdempotent(t *testing.T) {
+func TestImportCreatesTheFolderImportsEveryDashboardAndIsIdempotent(t *testing.T) {
 	t.Parallel()
 
 	g := newFakeGrafana(t, "", false)
-	o := DeployOptions{URL: g.server.URL, DatasourceUID: "prom-uid"}
-	first := runDeploy(t, deployEnv(), o)
+	o := ImportOptions{URL: g.server.URL, DatasourceUID: "prom-uid"}
+	first := runImport(t, importEnv(), o)
 	require.Equal(t, ExitOK, first.code, first.err+first.out)
 	assert.Len(t, g.dashboards, 7)
 	require.Len(t, g.folders, 1)
@@ -460,7 +453,7 @@ func TestDeployCreatesTheFolderDeploysEveryDashboardAndIsIdempotent(t *testing.T
 
 	before, err := json.Marshal(g.dashboards)
 	require.NoError(t, err)
-	second := runDeploy(t, deployEnv(), o)
+	second := runImport(t, importEnv(), o)
 	assert.Equal(t, ExitOK, second.code)
 	after, err := json.Marshal(g.dashboards)
 	require.NoError(t, err)
@@ -476,15 +469,15 @@ func TestDeployCreatesTheFolderDeploysEveryDashboardAndIsIdempotent(t *testing.T
 	assert.Equal(t, 14, overwrites)
 }
 
-func TestDeployReadsGrafanaTokenFromTheEnvironmentOnlyAndNeverPrintsIt(t *testing.T) {
+func TestImportReadsGrafanaTokenFromTheEnvironmentOnlyAndNeverPrintsIt(t *testing.T) {
 	t.Parallel()
 
 	g := newFakeGrafana(t, "gh-aw-slo-cost", true)
-	noToken := runDeploy(t, nil, DeployOptions{URL: g.server.URL, DatasourceUID: "p"})
+	noToken := runImport(t, nil, ImportOptions{URL: g.server.URL, DatasourceUID: "p"})
 	assert.Equal(t, ExitUsage, noToken.code)
 	assert.Zero(t, g.count(func(recordedRequest) bool { return true }))
 
-	failing := runDeploy(t, deployEnv(), DeployOptions{URL: g.server.URL, DatasourceUID: "p"})
+	failing := runImport(t, importEnv(), ImportOptions{URL: g.server.URL, DatasourceUID: "p"})
 	assert.Equal(t, ExitFailure, failing.code)
 	for _, text := range []string{failing.out, failing.err, noToken.err} {
 		assert.NotContains(t, text, testToken, "token leaked")
@@ -493,25 +486,25 @@ func TestDeployReadsGrafanaTokenFromTheEnvironmentOnlyAndNeverPrintsIt(t *testin
 	assert.Regexp(t, `FAILED +gh-aw / SLO Cost efficiency`, failing.out)
 }
 
-func TestDeployValidatesAndBuildsBeforeTheFirstRequest(t *testing.T) {
+func TestImportValidatesAndBuildsBeforeTheFirstRequest(t *testing.T) {
 	t.Parallel()
 
 	g := newFakeGrafana(t, "", false)
-	bad := runDeploy(t, deployEnv(), DeployOptions{URL: g.server.URL, DatasourceUID: "p", Definitions: badDefinitions(t)})
+	bad := runImport(t, importEnv(), ImportOptions{URL: g.server.URL, DatasourceUID: "p", Definitions: badDefinitions(t)})
 	assert.Equal(t, ExitFailure, bad.code)
-	emptyFrom := runDeploy(t, deployEnv(), DeployOptions{URL: g.server.URL, DatasourceUID: "p", From: t.TempDir()})
+	emptyFrom := runImport(t, importEnv(), ImportOptions{URL: g.server.URL, DatasourceUID: "p", From: t.TempDir()})
 	assert.Equal(t, ExitFailure, emptyFrom.code)
 
 	from := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(from, "dashboards"), 0o750))
 	require.NoError(t, os.WriteFile(filepath.Join(from, "dashboards", "x.json"), []byte("{not json"), 0o600))
-	notJSON := runDeploy(t, deployEnv(), DeployOptions{URL: g.server.URL, DatasourceUID: "p", From: from})
+	notJSON := runImport(t, importEnv(), ImportOptions{URL: g.server.URL, DatasourceUID: "p", From: from})
 	assert.Equal(t, ExitFailure, notJSON.code)
 	assert.Contains(t, notJSON.err, "x.json: not valid JSON")
 	assert.Zero(t, g.count(func(recordedRequest) bool { return true }))
 }
 
-func TestDeployFromDeploysTheJSONFilesOfADirectory(t *testing.T) {
+func TestImportFromImportsTheJSONFilesOfADirectory(t *testing.T) {
 	t.Parallel()
 
 	g := newFakeGrafana(t, "", false)
@@ -521,24 +514,24 @@ func TestDeployFromDeploysTheJSONFilesOfADirectory(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(from, "dashboards", "gh-aw-slo-overview.json"), data, 0o600))
 
-	r := runDeploy(t, deployEnv(), DeployOptions{URL: g.server.URL, DatasourceUID: "p", From: from})
+	r := runImport(t, importEnv(), ImportOptions{URL: g.server.URL, DatasourceUID: "p", From: from})
 	assert.Equal(t, ExitOK, r.code, r.err)
 	assert.Len(t, g.dashboards, 1)
-	both := runDeploy(t, nil, DeployOptions{From: from, Definitions: from, DryRun: true})
+	both := runImport(t, nil, ImportOptions{From: from, Definitions: from, DryRun: true})
 	assert.Equal(t, ExitUsage, both.code)
 }
 
-func TestDeployContactsOnlyTheURLHostRefusesPlainHTTPAndAttemptsEveryDashboard(t *testing.T) {
+func TestImportContactsOnlyTheURLHostRefusesPlainHTTPAndAttemptsEveryDashboard(t *testing.T) {
 	t.Parallel()
 
-	refused := runDeploy(t, deployEnv(), DeployOptions{URL: "http://grafana.example.com", DatasourceUID: "p"})
+	refused := runImport(t, importEnv(), ImportOptions{URL: "http://grafana.example.com", DatasourceUID: "p"})
 	assert.Equal(t, ExitUsage, refused.code)
 	assert.Contains(t, refused.err, "allow-insecure-http")
-	assert.Equal(t, ExitUsage, runDeploy(t, deployEnv(), DeployOptions{URL: "ftp://x", DatasourceUID: "p"}).code)
-	assert.Equal(t, ExitUsage, runDeploy(t, deployEnv(), DeployOptions{URL: "https://user:pw@x", DatasourceUID: "p"}).code)
+	assert.Equal(t, ExitUsage, runImport(t, importEnv(), ImportOptions{URL: "ftp://x", DatasourceUID: "p"}).code)
+	assert.Equal(t, ExitUsage, runImport(t, importEnv(), ImportOptions{URL: "https://user:pw@x", DatasourceUID: "p"}).code)
 
 	g := newFakeGrafana(t, "gh-aw-slo-availability", false)
-	r := runDeploy(t, deployEnv(), DeployOptions{URL: g.server.URL, DatasourceUID: "p"})
+	r := runImport(t, importEnv(), ImportOptions{URL: g.server.URL, DatasourceUID: "p"})
 	assert.Equal(t, ExitFailure, r.code, "exit 1 if any dashboard failed")
 	assert.Len(t, g.dashboards, 6, "the other dashboards were still attempted")
 	lines := strings.Split(strings.TrimSpace(r.out), "\n")
@@ -553,7 +546,7 @@ func TestDeployContactsOnlyTheURLHostRefusesPlainHTTPAndAttemptsEveryDashboard(t
 	assert.Zero(t, g.count(func(r recordedRequest) bool { return !strings.HasPrefix(r.URL, "/api/") }), "only the Grafana API is contacted")
 }
 
-func TestDeployAppliesARequestTimeout(t *testing.T) {
+func TestImportAppliesARequestTimeout(t *testing.T) {
 	t.Parallel()
 
 	release := make(chan struct{})
@@ -562,17 +555,17 @@ func TestDeployAppliesARequestTimeout(t *testing.T) {
 		close(release)
 		server.Close()
 	})
-	c, _, errBuf := testIO(t, deployEnv())
+	c, _, errBuf := testIO(t, importEnv())
 	c.Timeout = 300 * time.Millisecond
 	started := time.Now()
-	code, err := Deploy(context.Background(), c, DeployOptions{URL: server.URL, DatasourceUID: "p"})
+	code, err := Import(context.Background(), c, ImportOptions{URL: server.URL, DatasourceUID: "p"})
 	require.NoError(t, err)
 	assert.Equal(t, ExitFailure, code)
 	assert.Contains(t, errBuf.String(), "timed out")
 	assert.Less(t, time.Since(started), 10*time.Second)
 }
 
-func TestDeployDoesNotFollowRedirects(t *testing.T) {
+func TestImportDoesNotFollowRedirects(t *testing.T) {
 	t.Parallel()
 
 	other := newFakeGrafana(t, "", false)
@@ -580,17 +573,17 @@ func TestDeployDoesNotFollowRedirects(t *testing.T) {
 		http.Redirect(w, r, other.server.URL+r.URL.Path, http.StatusFound)
 	}))
 	t.Cleanup(redirector.Close)
-	r := runDeploy(t, deployEnv(), DeployOptions{URL: redirector.URL, DatasourceUID: "p"})
+	r := runImport(t, importEnv(), ImportOptions{URL: redirector.URL, DatasourceUID: "p"})
 	assert.Equal(t, ExitFailure, r.code)
 	assert.Contains(t, r.err, "unexpected redirect")
 	assert.Zero(t, other.count(func(recordedRequest) bool { return true }), "the redirect target was never contacted")
 }
 
-func TestDeployVerifyExitsOneOnAQueryErrorAndNotOnNoData(t *testing.T) {
+func TestImportVerifyExitsOneOnAQueryErrorAndNotOnNoData(t *testing.T) {
 	t.Parallel()
 
 	g := newFakeGrafana(t, "", false)
-	r := runDeploy(t, deployEnv(), DeployOptions{URL: g.server.URL, DatasourceUID: "p", Verify: true})
+	r := runImport(t, importEnv(), ImportOptions{URL: g.server.URL, DatasourceUID: "p", Verify: true})
 	assert.Equal(t, ExitFailure, r.code)
 	assert.Regexp(t, `(?im)^ERROR .*telemetry`, r.out)
 	assert.Regexp(t, `NO DATA +B .*\(expected: Tier B\)`, r.out)
@@ -599,45 +592,9 @@ func TestDeployVerifyExitsOneOnAQueryErrorAndNotOnNoData(t *testing.T) {
 	extra := g.count(func(q recordedRequest) bool {
 		return q.Method != http.MethodGet && q.URL != "/api/ds/query" && q.URL != "/api/folders" && q.URL != "/api/dashboards/db"
 	})
-	assert.Zero(t, extra, "verify writes nothing beyond the deploy")
+	assert.Zero(t, extra, "verify writes nothing beyond the import")
 
-	assert.Equal(t, ExitUsage, runDeploy(t, nil, DeployOptions{DryRun: true, Verify: true}).code)
-}
-
-func TestDeployDatasourceTypePatchesPanelsAndTemplating(t *testing.T) {
-	t.Parallel()
-
-	g := newFakeGrafana(t, "", false)
-	o := DeployOptions{URL: g.server.URL, DatasourceUID: "azure-prom", DatasourceType: "grafana-azureprometheus-datasource"}
-	r := runDeploy(t, deployEnv(), o)
-	require.Equal(t, ExitOK, r.code, r.err+r.out)
-
-	for uid, dash := range g.dashboards {
-		// The $ds variable query should be patched.
-		templating, _ := dash["templating"].(map[string]any)
-		for _, v := range asMapList(templating["list"]) {
-			if v["name"] == "ds" {
-				assert.Equal(t, "grafana-azureprometheus-datasource", v["query"], "dashboard %s: $ds variable query", uid)
-			}
-		}
-		// Every panel and target datasource type should be patched.
-		for _, p := range asMapList(dash["panels"]) {
-			panels := []map[string]any{p}
-			if p["type"] == "row" {
-				panels = asMapList(p["panels"])
-			}
-			for _, panel := range panels {
-				if ds, ok := panel["datasource"].(map[string]any); ok {
-					assert.Equal(t, "grafana-azureprometheus-datasource", ds["type"], "dashboard %s panel %v: datasource type", uid, panel["title"])
-				}
-				for _, tgt := range asMapList(panel["targets"]) {
-					if ds, ok := tgt["datasource"].(map[string]any); ok {
-						assert.Equal(t, "grafana-azureprometheus-datasource", ds["type"], "dashboard %s panel %v target: datasource type", uid, panel["title"])
-					}
-				}
-			}
-		}
-	}
+	assert.Equal(t, ExitUsage, runImport(t, nil, ImportOptions{DryRun: true, Verify: true}).code)
 }
 
 func TestCheckBaseURL(t *testing.T) {
