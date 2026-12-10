@@ -41,13 +41,13 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Reviews can exist that comment memory does not record (a reviewer run may post without syncing its state). Before acting, run `get_reviews` and match `commit_id` to the head. If a review already covers the head, do not re-review.
 - `get_comments` and `get_reviews` return oldest first. The newest items are on the last page: page until an empty result, then read the final page. Page 1 alone is stale.
 
-- Comment memory can keep a PR that has since merged (run 4: reviewer state tracked #590 as BLOCKED, but it merged 2026-11-19). Before acting on a memory checkpoint, confirm the PR's state with `pull_request_read` `get`. Use the open `automation` + `[Executor` list as the source of truth.
-
 ## Known false positives and accepted items
 
 - The quickstart prints the Grafana admin password and Basic-auth header, and passes the ngrok credential on argv. This is documented as evaluation-only (guide:57). Do not re-flag it as new.
 
 ## Triggers and open-PR scanning
+
+- Orchestrator escalation plus executor status on a Blocked issue (for example #625, third escalation, no `@reviewer`): the owner must decide. Reviewer calls noop. No PR exists for protected-file fallbacks.
 
 - Issue-triggered runs (for example on #581) have no triggering PR, but an executor PR can still be open with a new head or unreviewed delta. Always run the open `automation` + `[Executor` scan first.
 - Triager routing comments on a new issue (for example #672, "ready for execution") carry no `@reviewer` mention and no PR exists yet. Call noop. Review starts when the executor opens its PR.
