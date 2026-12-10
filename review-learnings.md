@@ -47,8 +47,7 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 
 ## Triggers and open-PR scanning
 
-- Orchestrator escalation plus executor status on a Blocked issue (for example #625, third escalation, no `@reviewer`): the owner must decide. Reviewer calls noop. No PR exists for protected-file fallbacks.
-
+- Executor status comments can show the owner's login (eedorenko) with an "Executor" footer. Treat them by footer and content, not by author. With no reviewer mention and no new head, they are a noop.
 - Issue-triggered runs (for example on #581) have no triggering PR, but an executor PR can still be open with a new head or unreviewed delta. Always run the open `automation` + `[Executor` scan first.
 - Triager routing comments on a new issue (for example #672, "ready for execution") carry no `@reviewer` mention and no PR exists yet. Call noop. Review starts when the executor opens its PR.
 - Executor status comments that mention `@reviewer` for information only (no question, no new head) are a noop. Do not re-review the same head because of them.
