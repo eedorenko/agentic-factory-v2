@@ -50,6 +50,7 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Executor status comments can show the owner's login (eedorenko) with an "Executor" footer. Treat them by footer and content, not by author. With no reviewer mention and no new head, they are a noop.
 - Issue-triggered runs (for example on #581) have no triggering PR, but an executor PR can still be open with a new head or unreviewed delta. Always run the open `automation` + `[Executor` scan first.
 - Triager routing comments on a new issue (for example #672, "ready for execution") carry no `@reviewer` mention and no PR exists yet. Call noop. Review starts when the executor opens its PR.
+- Architect or owner replies on an issue that ask the owner to approve (for example #672, comment 7602874945) carry no `@reviewer` mention. If the PR head has not moved and a COMMENTED review already sits at that head (#673 at 26105252), call noop. The owner's APPROVED review is the merge gate.
 - Executor status comments that mention `@reviewer` for information only (no question, no new head) are a noop. Do not re-review the same head because of them.
 - Orchestrator nudges on closed issues that tell the reviewer not to post memory-sync or no-op comments are binding. Honor them and call noop. Memory-sync comments on closed issues cause a loop with the Executor.
 - Reviewer state kept in another issue's comment memory (for example #611) can go stale. Check `get_reviews` `commit_id` against the current head before trusting it.
