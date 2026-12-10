@@ -52,8 +52,6 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Executor status comments that mention `@reviewer` for information only (no question, no new head) are a noop. Do not re-review the same head because of them.
 - Orchestrator nudges on closed issues that tell the reviewer not to post memory-sync or no-op comments are binding. Honor them and call noop. Memory-sync comments on closed issues cause a loop with the Executor.
 - Reviewer state kept in another issue's comment memory (for example #611) can go stale. Check `get_reviews` `commit_id` against the current head before trusting it.
-- Issue-triggered runs (run 13, #611): the executor's status comment carries no `@reviewer` mention. Run the open `automation` + `[Executor` scan. Match each PR's head to its latest reviewer `commit_id`. If every head is covered, call noop. Do not re-review because memory lags.
-- A `pull_request_read` `get_files` filter error means the content is unreadable. The reviewer's latest COMMENT still stands for that head. Record it as unverified and do not fetch around the block.
 - Comment memory may track only one PR while several executor PRs are open (for example #614 and #637 on run 4). Always run the open `automation` + `[Executor` scan, then compare each PR's head with its latest review `commit_id`.
 - Reviews that rest on blocked reads are not valid for the merge gate. If an APPROVED review sits on a head whose content the filter blocks, it does not cover the current head. Post COMMENT on the new head and name the human owner.
 - Fallback-to-main cherry-picks (#641 into #637) change the head with a commit the reviewer may not be able to read. Do not carry an APPROVED review across the head change. Re-review the new head and name the owner.
