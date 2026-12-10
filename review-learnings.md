@@ -27,6 +27,7 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 
 ## Tooling gotchas
 
+- The filter also blocks Tier 1 PRs (no complexity label). #673 (docs-only, label `automation` only) had `get_files` filtered at 26105252. Do not approve. Post COMMENT, name the owner, and let the owner's APPROVED review be the gate. Copilot's "approval recommended" and the executor's "checked locally" note do not change this.
 - The GitHub MCP integrity filter can block `get_review_comments` content and file reads on PR branches ("lower integrity than approved"). Review bodies and issue comments remain readable. When a thread's content is hidden, record it as unverified rather than assuming it is clean.
 - When the filter blocks a PR's diff, files, and README (for example #637 at head 66b9b7e), submit COMMENTED and name each unverified lens. Do not approve unread content. Do not fetch the branch locally to get around the filter. The executor will keep waiting for APPROVED, and that wait is correct. Only the owner's sign-off after reading the content unblocks it.
 - Do not use `get_commit` (or any other tool) to read a commit that `pull_request_read` reports as filtered. It is the same workaround as a local fetch. Run 4 broke this rule on #637 (66b9b7e, d626990) and #640 (61d3675). The APPROVED review on #637 at 66b9b7e rests on that read and is not valid. Only read commit patches that the filter allows.
