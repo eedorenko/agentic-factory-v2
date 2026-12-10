@@ -63,9 +63,6 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Orchestrator process flags on an issue (for example, "close duplicate fallback PRs") that name only the owner and carry no `@reviewer` mention are for the owner. The reviewer calls noop. Run 5 (#665): #666 `get_files` was still filtered at 4d09cf6, so there was no new read to act on.
 - `pull_request_read` `get` and `list_pull_requests` with `fields` do not return `requested_reviewers` in this runtime. Confirm a Copilot request from the checkpoint comment or the `add_reviewer` result, not from the PR object.
 
-- A later review at the same head can be "unverified" (integrity filter) while an earlier readable review covers that head (#614 at 789effa7, 2026-12-08: readable 00:22Z review, then an unverified 23:42Z review). Judge the head by its readable review, and do not treat the unverified one as a new finding.
-- Memory-sync comments that quote old run-log lines with a reviewer mention (for example "asked the reviewer for APPROVE") are noop once a review at that head already answered the request (#673, 2026-12-10).
-
 ## Review-state heuristics (added run 4)
 
 - The "already reviewed at this SHA" check must count COMMENTED reviews on complex/risky PRs. Those PRs get COMMENT by design, so counting only APPROVED or REQUEST_CHANGES would trigger a re-review on every run.
