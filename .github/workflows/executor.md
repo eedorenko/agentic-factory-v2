@@ -687,6 +687,25 @@ If the blocked stop condition is reached, stop substantive work and comment with
 Do not add `done` for a blocked goal. Keep the goal active unless the
 issue explicitly says a blocked report should end the workflow.
 
+## Transient API Failures
+
+Retry **read-only GitHub MCP tool calls** (reads, searches, listings) that
+fail with a transient HTTP error: **429, 502, 503 or 504**.
+
+- Retry up to **3 times** with exponential backoff: wait 1s, then 2s, then 4s
+  (`sleep 1`, `sleep 2`, `sleep 4` via bash) between attempts.
+- Log every retry in your run comment: tool name, status code, attempt
+  number (e.g. `retry 2/3 list_issues after 503, waited 2s`).
+- Do not retry other errors (400, 401, 403, 404, 422) — they are not
+  transient; handle them normally.
+- If the call still fails after the 3rd retry, stop retrying and fail
+  clearly: name the tool, the last status code and the number of attempts
+  (e.g. `get_file_contents failed after 3 retries (last status 503)`).
+  Then treat it as a blocker per "Blocked Runs".
+- Do not retry safe-output writes (`add_comment`, `create_pull_request`,
+  etc.). They only record intent during the run; the real API calls happen
+  later in gh-aw's safe-outputs job, so agent-side retry cannot help them.
+
 ## Factory Integration
 
 You are the Execution Agent in an agentic software factory. Read `TEAM.md`
