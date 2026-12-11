@@ -19,3 +19,15 @@ Push GitHub Copilot + GitHub Actions as far as possible toward a unified softwar
 3. **Verify** — Independent review via separate workflow
 4. **Multi-agent chaining** — Sequential agents on one issue
 5. **Self-improving loop** — Analyze closed PRs, update AGENTS.md
+
+## Health check endpoint
+
+`src/server.js` starts a small `node:http` server (no dependencies) for load balancer probes.
+
+```bash
+PORT=8080 node src/server.js   # PORT defaults to 8080
+curl -i http://localhost:8080/healthz
+# HTTP/1.1 200 OK  {"status":"healthy"}
+```
+
+`GET /healthz` returns `200` with `{"status":"healthy"}`; other paths return `404`, other methods on `/healthz` return `405`.
