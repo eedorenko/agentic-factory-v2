@@ -244,7 +244,7 @@
             "uid": "${ds}"
           },
           "refId": "C",
-          "expr": "((sum by (\"gh-aw.workflow.name\") (increase({__name__=\"gen_ai.client.token.usage\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gen_ai.token.type\"=\"input_cache_read\"}[$slo_window]))) / ((sum by (\"gh-aw.workflow.name\") (increase({__name__=\"gen_ai.client.token.usage\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gen_ai.token.type\"=\"input\"}[$slo_window]))) > 0)) or (((sum by (\"gh-aw.workflow.name\") (increase({__name__=\"gen_ai.client.token.usage\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gen_ai.token.type\"=\"input\"}[$slo_window]))) > 0) * 0)",
+          "expr": "((sum by (\"gh-aw.workflow.name\") (increase({__name__=\"gen_ai.client.token.usage\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gen_ai.token.type\"=\"input_cache_read\"}[$slo_window]))) / ((sum by (\"gh-aw.workflow.name\") (increase({__name__=\"gen_ai.client.token.usage\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gen_ai.token.type\"=\"input\"}[$slo_window])) + sum by (\"gh-aw.workflow.name\") (increase({__name__=\"gen_ai.client.token.usage\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gen_ai.token.type\"=\"input_cache_read\"}[$slo_window]))) > 0)) or (((sum by (\"gh-aw.workflow.name\") (increase({__name__=\"gen_ai.client.token.usage\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gen_ai.token.type\"=\"input\"}[$slo_window])) + sum by (\"gh-aw.workflow.name\") (increase({__name__=\"gen_ai.client.token.usage\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gen_ai.token.type\"=\"input_cache_read\"}[$slo_window]))) > 0) * 0)",
           "legendFormat": "__auto",
           "instant": true,
           "range": false,
@@ -738,7 +738,7 @@
       "id": 4,
       "type": "timeseries",
       "title": "C3 Cache hit ratio vs SLO",
-      "description": "C3 Cache hit ratio: cache-read tokens / input tokens. SLO: ≥ 40% (amber ≥ 20%). Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: C3.",
+      "description": "C3 Cache hit ratio: cache-read tokens / (input + cache-read) tokens. SLO: ≥ 40% (amber ≥ 20%). Red dashed line = SLO threshold, orange dashed = amber warning margin. [Tier A]\nSLI: C3.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -756,7 +756,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "((sum(increase({__name__=\"gen_ai.client.token.usage\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gen_ai.token.type\"=\"input_cache_read\"}[$slo_window]))) / ((sum(increase({__name__=\"gen_ai.client.token.usage\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gen_ai.token.type\"=\"input\"}[$slo_window]))) > 0)) or (((sum(increase({__name__=\"gen_ai.client.token.usage\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gen_ai.token.type\"=\"input\"}[$slo_window]))) > 0) * 0)",
+          "expr": "((sum(increase({__name__=\"gen_ai.client.token.usage\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gen_ai.token.type\"=\"input_cache_read\"}[$slo_window]))) / ((sum(increase({__name__=\"gen_ai.client.token.usage\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gen_ai.token.type\"=\"input\"}[$slo_window])) + sum(increase({__name__=\"gen_ai.client.token.usage\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gen_ai.token.type\"=\"input_cache_read\"}[$slo_window]))) > 0)) or (((sum(increase({__name__=\"gen_ai.client.token.usage\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gen_ai.token.type\"=\"input\"}[$slo_window])) + sum(increase({__name__=\"gen_ai.client.token.usage\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gen_ai.token.type\"=\"input_cache_read\"}[$slo_window]))) > 0) * 0)",
           "legendFormat": "C3 Cache hit ratio",
           "instant": false,
           "range": true

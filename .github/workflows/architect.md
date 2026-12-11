@@ -72,8 +72,11 @@ safe-outputs:
 observability:
   otlp:
     endpoint: ${{ vars.GH_AW_AZURE_MONITOR_OTLP_ENDPOINT }}
-    headers:
-      Authorization: ${{ secrets.GH_AW_AZURE_MONITOR_OTLP_AUTH }}
+    workload-identity:
+      provider: azure
+      azure-tenant-id: ${{ vars.AZURE_TENANT_ID }}
+      azure-client-id: ${{ vars.AZURE_CLIENT_ID }}
+      azure-cloud: public
 
 timeout-minutes: 10
 ---

@@ -54,17 +54,17 @@ func newObservabilityDashboardsCommand() *cobra.Command {
 The command reads slis.yaml and dashboards.yaml (the embedded set by default), validates them
 against their JSON Schemas, expands the PromQL templates and writes one Grafana dashboard per
 definition plus a Prometheus rule file. It needs no compiled workflow, repository checkout or
-GitHub authentication. Only import needs network access.
+GitHub authentication. Only deploy needs network access.
 
 Every command accepts --definitions <dir> (default: the embedded definition set); for extract it
 names the base definitions.
-Exit codes: 0 success, 1 validation, build or import failure, 2 usage error.`,
+Exit codes: 0 success, 1 validation, build or deploy failure, 2 usage error.`,
 		Annotations: map[string]string{experimentalNoticeAnnotation: "true"},
 		Args:        cobra.ArbitraryArgs,
 		RunE:        groupRunE,
 	}
 	cmd.SetFlagErrorFunc(observabilityFlagError)
-	cmd.AddCommand(newObservabilityBuildCommand(), newObservabilityExtractCommand(), newObservabilityValidateCommand(), newObservabilityImportCommand())
+	cmd.AddCommand(newObservabilityBuildCommand(), newObservabilityExtractCommand(), newObservabilityValidateCommand(), newObservabilityDeployCommand())
 	return cmd
 }
 
@@ -247,22 +247,22 @@ SLI query at fleet and workflow scope. It performs no file writes and no network
 	return cmd
 }
 
-func newObservabilityImportCommand() *cobra.Command {
-	var opts observability.ImportOptions
+func newObservabilityDeployCommand() *cobra.Command {
+	var opts observability.DeployOptions
 	cmd := &cobra.Command{
-		Use:   "import",
+		Use:   "deploy",
 		Short: "Experimental: push generated dashboards to a Grafana instance",
 		Long: `Experimental: push generated dashboards to a Grafana instance.
 
 Validates and generates (or reads --from) in memory, ensures the folder exists, then overwrites
-each dashboard by uid, so a second run leaves Grafana unchanged. Alert rules are not imported:
+each dashboard by uid, so a second run leaves Grafana unchanged. Alert rules are not deployed:
 load alerts/alerts.rules.yml into Prometheus or your ruler.
 
 The token is read from the GRAFANA_TOKEN environment variable only. There is no flag for it.
 Plain http is accepted only for loopback hosts unless --allow-insecure-http is given.`,
-		Example: `  GRAFANA_TOKEN=<service-account-token> ` + string(constants.CLIExtensionPrefix) + ` observability dashboards import \
+		Example: `  GRAFANA_TOKEN=<service-account-token> ` + string(constants.CLIExtensionPrefix) + ` observability dashboards deploy \
     --url https://grafana.example.com --datasource-uid <uid> --folder "gh-aw" --verify
-  ` + string(constants.CLIExtensionPrefix) + ` observability dashboards import --dry-run`,
+  ` + string(constants.CLIExtensionPrefix) + ` observability dashboards deploy --dry-run`,
 		Args:        cobra.NoArgs,
 		Annotations: map[string]string{experimentalNoticeAnnotation: "true"},
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -271,18 +271,18 @@ Plain http is accepted only for loopback hosts unless --allow-insecure-http is g
 			if ctx == nil {
 				ctx = context.Background()
 			}
-			code, err := observability.Import(ctx, observabilityIO(cmd), opts)
+			code, err := observability.Deploy(ctx, observabilityIO(cmd), opts)
 			return exitWith(cmd, code, err)
 		},
 	}
 	cmd.SetFlagErrorFunc(observabilityFlagError)
 	cmd.Flags().StringVar(&opts.URL, "url", "", "Grafana base URL (default: $GRAFANA_URL)")
 	cmd.Flags().StringVar(&opts.DatasourceUID, "datasource-uid", "", "UID of the Prometheus data source (default: $PROM_DS_UID)")
-	cmd.Flags().StringVar(&opts.Folder, "folder", "", "Folder to import into, created if absent (default: "+observability.DefaultFolder+")")
+	cmd.Flags().StringVar(&opts.Folder, "folder", "", "Folder to deploy into, created if absent (default: "+observability.DefaultFolder+")")
 	cmd.Flags().StringVar(&opts.Definitions, "definitions", "", "Directory containing slis.yaml and dashboards.yaml (default: the embedded set)")
-	cmd.Flags().StringVar(&opts.From, "from", "", "Import the dashboards/*.json files already in this directory instead of generating")
+	cmd.Flags().StringVar(&opts.From, "from", "", "Deploy the dashboards/*.json files already in this directory instead of generating")
 	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, "Print each dashboard uid, title and target folder; make no network request")
-	cmd.Flags().BoolVar(&opts.Verify, "verify", false, "After import, run every panel and variable query and report OK, NO DATA or ERROR")
+	cmd.Flags().BoolVar(&opts.Verify, "verify", false, "After deploy, run every panel and variable query and report OK, NO DATA or ERROR")
 	cmd.Flags().BoolVar(&opts.AllowInsecureHTTP, "allow-insecure-http", false, "Permit a non-loopback http:// URL")
 	return cmd
 }

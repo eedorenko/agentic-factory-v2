@@ -243,12 +243,12 @@ slis:
   - id: C3
     factor: cost
     title: Cache hit ratio
-    definition: cache-read tokens / input tokens
+    definition: cache-read tokens / (input + cache-read) tokens
     unit: percentunit
     dir: min
     slo: 0.4
     amber: 0.2
-    expr: "{{ratio {{tokens type=cache_read}} {{tokens type=input}}}}"
+    expr: "{{ratio {{tokens type=cache_read}} \"{{tokens type=input}} + {{tokens type=cache_read}}\"}}"
 
   - id: C4
     factor: cost
