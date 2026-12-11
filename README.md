@@ -19,3 +19,11 @@ Push GitHub Copilot + GitHub Actions as far as possible toward a unified softwar
 3. **Verify** — Independent review via separate workflow
 4. **Multi-agent chaining** — Sequential agents on one issue
 5. **Self-improving loop** — Analyze closed PRs, update AGENTS.md
+
+## Contributing
+
+- Fork the repository and clone your fork.
+- Create a branch for your change (one concern per branch).
+- Make your changes and run `npm test` to verify them.
+- Commit and push the branch to your fork.
+- Open a pull request against `main` describing what changed and why.
