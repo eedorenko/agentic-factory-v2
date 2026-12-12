@@ -47,6 +47,8 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 
 ## Triggers and open-PR scanning
 
+- An owner-created PR from a fallback handoff (#684 from #683) can have no `automation` label while its title starts with `[Executor`. The orchestrator nudged it and the fallback named it, so it is in scope. Include `[Executor`-titled PRs without the label in the open-PR scan.
+
 - Executor status comments can show the owner's login (eedorenko) with an "Executor" footer. Treat them by footer and content, not by author. With no reviewer mention and no new head, they are a noop.
 - Issue-triggered runs (for example on #581) have no triggering PR, but an executor PR can still be open with a new head or unreviewed delta. Always run the open `automation` + `[Executor` scan first.
 - Triager routing comments on a new issue (for example #672, "ready for execution") carry no `@reviewer` mention and no PR exists yet. Call noop. Review starts when the executor opens its PR.
@@ -66,6 +68,8 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - `pull_request_read` `get` and `list_pull_requests` with `fields` do not return `requested_reviewers` in this runtime. Confirm a Copilot request from the checkpoint comment or the `add_reviewer` result, not from the PR object.
 
 ## Review-state heuristics (added run 4)
+
+- A complex PR whose diff the filter blocks gets COMMENT either way. Wait only for Copilot's review at the current head (#684 at bb4ab11 arrived after one checkpoint), then submit. Never wait for an APPROVED review.
 
 - The "already reviewed at this SHA" check must count COMMENTED reviews on complex/risky PRs. Those PRs get COMMENT by design, so counting only APPROVED or REQUEST_CHANGES would trigger a re-review on every run.
 - Issue-level triggers without `@reviewer` and with no new PR head: noop. Do not repost the same status on the issue.
