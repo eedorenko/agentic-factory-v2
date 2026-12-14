@@ -67,6 +67,8 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Orchestrator process flags on an issue (for example, "close duplicate fallback PRs") that name only the owner and carry no `@reviewer` mention are for the owner. The reviewer calls noop. Run 5 (#665): #666 `get_files` was still filtered at 4d09cf6, so there was no new read to act on.
 - `pull_request_read` `get` and `list_pull_requests` with `fields` do not return `requested_reviewers` in this runtime. Confirm a Copilot request from the checkpoint comment or the `add_reviewer` result, not from the PR object.
 
+- Protected-file fallback (#677, 2026-12-14): a PR that touches `.github/workflows/shared/*.md` is routed to a `pull-request-fallback` issue (#689), and no PR is opened until the owner clicks the link. The executor's comment-memory block can still say "PR created" after a later comment says "PR not created". Trust the newest executor comment and the open-PR list, not the memory block. With no open PR, call noop.
+
 ## Review-state heuristics (added run 4)
 
 - A complex PR whose diff the filter blocks gets COMMENT either way. Wait only for Copilot's review at the current head (#684 at bb4ab11 arrived after one checkpoint), then submit. Never wait for an APPROVED review.
