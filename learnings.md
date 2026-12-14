@@ -11,3 +11,4 @@
 - #639 closed out: Run B = confirm MERGED via pull_request_read, npm test + check README badges on origin/main, then update_project Testing and Done.
 - node:http handlers: always guard `new URL(req.url, base)` with try/catch (e.g. `//[/` throws and crashes the server). Test malformed targets with raw net sockets, since http.request normalizes paths.
 - `gh aw compile <workflow-id>...` works on the runner (offline). Editing only the .md body changes just body_hash in the lock file.
+- Error-message guidance for executor lives in .github/workflows/shared/reporting.md (runtime-imported; no recompile needed). Other agents do not import it.
