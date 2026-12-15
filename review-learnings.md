@@ -69,6 +69,10 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 
 - Protected-file fallback (#677, 2026-12-14): a PR that touches `.github/workflows/shared/*.md` is routed to a `pull-request-fallback` issue (#689), and no PR is opened until the owner clicks the link. The executor's comment-memory block can still say "PR created" after a later comment says "PR not created". Trust the newest executor comment and the open-PR list, not the memory block. With no open PR, call noop.
 
+## Cross-PR file overlaps
+
+- `.github/workflows/shared/reporting.md` is runtime-imported by the executor workflows and holds Goal-run comment formatting. #690 (executor #677) adds an "Error Reporting" section to it. Issue #692 also asks for edits to that file, though its dashboard content lives under `contrib/gh-aw/observability/grafana/`. If #692 opens a PR, expect a conflict with #690 and review them together.
+
 ## Review-state heuristics (added run 4)
 
 - A complex PR whose diff the filter blocks gets COMMENT either way. Wait only for Copilot's review at the current head (#684 at bb4ab11 arrived after one checkpoint), then submit. Never wait for an APPROVED review.
