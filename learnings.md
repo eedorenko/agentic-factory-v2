@@ -12,3 +12,4 @@
 - node:http handlers: always guard `new URL(req.url, base)` with try/catch (e.g. `//[/` throws and crashes the server). Test malformed targets with raw net sockets, since http.request normalizes paths.
 - `gh aw compile <workflow-id>...` works on the runner (offline). Editing only the .md body changes just body_hash in the lock file.
 - Error-message guidance for executor lives in .github/workflows/shared/reporting.md (runtime-imported; no recompile needed). Other agents do not import it.
+- Before starting work, verify the issue's target file actually matches the request (e.g. reporting.md is Goal-run comment format, not dashboard docs). If it does not, wait for owner confirmation instead of guessing (#692).
