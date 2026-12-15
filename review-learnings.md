@@ -38,6 +38,7 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - When the integrity filter blocks PR content, inline review comments need `path` and `line` from a readable diff. Without them, put findings in the review body only (#666, run 4).
 - Self-trigger: only comments that contain `@reviewer` re-wake the reviewer. Executor comments without it, such as on closed PRs, are a noop.
 - Comment memory can lag the PR head. Always check `pull_request_read` `get` for the current head SHA before deciding anything, and compare it to the last reviewed SHA. Do not trust the checkpoint text alone.
+- The local comment-memory file can also lag the managed comment. On #690 run 4, the local file still said "runs: 2" while the managed comment showed run 3's COMMENT review. Before acting, check the newest a-factory-bot comment with a `gh-aw-comment-memory` block as well as the local file.
 - Reviews can exist that comment memory does not record (a reviewer run may post without syncing its state). Before acting, run `get_reviews` and match `commit_id` to the head. If a review already covers the head, do not re-review.
 - `get_comments` and `get_reviews` return oldest first. The newest items are on the last page: page until an empty result, then read the final page. Page 1 alone is stale.
 
