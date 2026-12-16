@@ -50,6 +50,8 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 
 - An owner-created PR from a fallback handoff (#684 from #683) can have no `automation` label while its title starts with `[Executor`. The orchestrator nudged it and the fallback named it, so it is in scope. Include `[Executor`-titled PRs without the label in the open-PR scan.
 
+- Comment memory can name a PR that has already merged. Read `state` from `pull_request_read` `get` before acting on it (run 4: #590 merged 2026-11-19, but the memory still said BLOCKED on 2026-12-16).
+- Titles beginning with `[fallback]` fall outside the `[Executor`-title open-PR scan. Their main PR is the one reviewed (run 4: #615, #616, #641, #667, #668 skipped).
 - Executor status comments can show the owner's login (eedorenko) with an "Executor" footer. Treat them by footer and content, not by author. With no reviewer mention and no new head, they are a noop.
 - Issue-triggered runs (for example on #581) have no triggering PR, but an executor PR can still be open with a new head or unreviewed delta. Always run the open `automation` + `[Executor` scan first.
 - Triager routing comments on a new issue (for example #672, "ready for execution") carry no `@reviewer` mention and no PR exists yet. Call noop. Review starts when the executor opens its PR.
