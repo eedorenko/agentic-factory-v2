@@ -70,6 +70,7 @@ Organized by topic. PR-specific state lives in comment memory, not here.
 - Orchestrator process flags on an issue (for example, "close duplicate fallback PRs") that name only the owner and carry no `@reviewer` mention are for the owner. The reviewer calls noop. Run 5 (#665): #666 `get_files` was still filtered at 4d09cf6, so there was no new read to act on.
 - `pull_request_read` `get` and `list_pull_requests` with `fields` do not return `requested_reviewers` in this runtime. Confirm a Copilot request from the checkpoint comment or the `add_reviewer` result, not from the PR object.
 
+- Triager routing comment on a `pull-request-fallback` issue with no `@reviewer` mention (#696, comment 7818691732, 2026-12-17): no PR exists for the branch. Call noop. The open-PR scan found all six in-scope PRs (#690, #684, #673, #666, #637, #614) already covered by a reviewer review at their current head. Match `list_pull_requests` head SHAs against `get_reviews` `commit_id` in one pass.
 - Protected-file fallback (#677, 2026-12-14): a PR that touches `.github/workflows/shared/*.md` is routed to a `pull-request-fallback` issue (#689), and no PR is opened until the owner clicks the link. The executor's comment-memory block can still say "PR created" after a later comment says "PR not created". Trust the newest executor comment and the open-PR list, not the memory block. With no open PR, call noop.
 
 ## Cross-PR file overlaps
