@@ -500,7 +500,11 @@ Create or update the PR:
   run URL, issue link, and AI disclosure: `This PR is maintained by the Executor
   workflow. Each run may add commits to the same branch.`
 - Check with `list_pull_requests` if a PR already exists for this branch.
-  If yes, update it. Do not create another.
+  If an open PR exists, update it: commit to the branch and call
+  `push_to_pull_request_branch` (with `repo` and `pull_request_number`).
+  **Never call `create_pull_request` when an open PR exists for the
+  branch** — the remote branch already exists, so creation fails.
+  Only call `create_pull_request` when the branch has no open PR.
 
 ## Run Loop
 
