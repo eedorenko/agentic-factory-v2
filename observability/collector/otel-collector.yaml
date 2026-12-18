@@ -1,0 +1,122 @@
+# Reference OpenTelemetry Collector for gh-aw metrics -> Prometheus.
+# Companion to docs/guides/visualizing-gh-aw-metrics-prometheus-grafana.md; read the guide
+# for why each setting exists. Assumes kube-prometheus-stack (release name below) in the
+# `monitoring` namespace. NOT yet applied to a live cluster: see the guide's "Validation status".
+#
+#   kubectl apply -f observability/collector/otel-collector.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-collector-config
+  namespace: monitoring
+data:
+  config.yaml: |
+    receivers:
+      otlp:
+        protocols:
+          http:
+            endpoint: 0.0.0.0:4318   # gh-aw posts OTLP/HTTP to <endpoint>/v1/metrics
+          grpc:
+            endpoint: 0.0.0.0:4317
+
+    processors:
+      # gh-aw emits DELTA temporality; the Prometheus exporter needs CUMULATIVE.
+      # `delta_to_cumulative` is the canonical component type; `deltatocumulative` is its
+      # deprecated alias, which older builds may require (see the guide).
+      delta_to_cumulative:
+        max_stale: 180m   # keep >= metric_expiration; see the guide
+      batch: {}
+
+    exporters:
+      # gh-aw also sends traces (and may send logs) to the same endpoint. This example is
+      # metrics-only, so discard them; otherwise /v1/traces returns 404 and the failures are
+      # counted in gh_aw_otlp_export_failures_total, tripping the A4 telemetry-health gate.
+      # Replace `nop` with a real exporter (for example Tempo) to keep traces.
+      nop: {}
+      prometheus:
+        endpoint: 0.0.0.0:8889
+        metric_expiration: 180m        # default 5m; runs are sporadic, so series must outlive the gaps
+        resource_constant_labels:      # promote resource attributes (gh-aw.repository, ...) to labels
+          included: [".*"]
+
+    service:
+      pipelines:
+        metrics:
+          receivers: [otlp]
+          processors: [delta_to_cumulative, batch]
+          exporters: [prometheus]
+        traces:
+          receivers: [otlp]
+          exporters: [nop]
+        logs:
+          receivers: [otlp]
+          exporters: [nop]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otel-collector
+  namespace: monitoring
+  labels:
+    app: otel-collector
+spec:
+  replicas: 1   # delta_to_cumulative keeps state in memory; do not scale out without sticky routing
+  strategy:
+    type: Recreate   # RollingUpdate would briefly run two collectors with independent state
+  selector:
+    matchLabels:
+      app: otel-collector
+  template:
+    metadata:
+      labels:
+        app: otel-collector
+    spec:
+      containers:
+        - name: collector
+          image: otel/opentelemetry-collector-contrib:0.164.0
+          args: ["--config=/etc/otelcol/config.yaml"]
+          ports:
+            - { name: otlp-grpc, containerPort: 4317 }
+            - { name: otlp-http, containerPort: 4318 }
+            - { name: prom, containerPort: 8889 }
+          volumeMounts:
+            - { name: config, mountPath: /etc/otelcol }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: config
+          configMap:
+            name: otel-collector-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: otel-collector
+  namespace: monitoring
+  labels:
+    app: otel-collector
+spec:
+  selector:
+    app: otel-collector
+  ports:
+    - { name: otlp-grpc, port: 4317, targetPort: otlp-grpc }
+    - { name: otlp-http, port: 4318, targetPort: otlp-http }
+    - { name: prom, port: 8889, targetPort: prom }
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: otel-collector
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack   # must match your Prometheus serviceMonitorSelector
+spec:
+  selector:
+    matchLabels:
+      app: otel-collector
+  endpoints:
+    - port: prom
+      path: /metrics
+      interval: 30s
+      honorLabels: true
