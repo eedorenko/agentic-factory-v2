@@ -98,10 +98,10 @@ func TestTemplatesJobsMatchersAndWindows(t *testing.T) {
 	t.Parallel()
 
 	assert.Equal(t,
-		`sum(histogram_count(increase({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"="timed_out"}[6h])))`,
+		`sum(count_over_time({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"="timed_out"}[6h]))`,
 		mustExpand(t, "{{jobs result=timed_out window=6h}}", fleet))
 	assert.Equal(t,
-		`sum(histogram_count(increase({__name__="gh_aw.job.duration","gh-aw.workflow.name"=~"$workflow","gh-aw.job.name"="agent","cicd.pipeline.task.run.result"!="cancelled"}[$slo_window])))`,
+		`sum(count_over_time({__name__="gh_aw.job.duration","gh-aw.workflow.name"=~"$workflow","gh-aw.job.name"="agent","cicd.pipeline.task.run.result"!="cancelled"}[$slo_window]))`,
 		mustExpand(t, "{{jobs job=agent result!=cancelled}}", exprCtx{filters: []string{"workflow"}, window: "$slo_window"}))
 }
 
@@ -137,7 +137,7 @@ func TestTemplatesRatioStrictShowsNoDataForAbsentNumerator(t *testing.T) {
 	t.Parallel()
 
 	r := mustExpand(t, "{{ratio_strict {{series creditsUsage}} {{series outputItems}}}}", fleet)
-	assert.True(t, strings.HasPrefix(r, `(sum(increase({__name__="gh_aw.ai.credits.usage"}`), r)
+	assert.True(t, strings.HasPrefix(r, `(sum(sum_over_time({__name__="gh_aw.ai.credits.usage"}`), r)
 	assert.True(t, strings.HasSuffix(r, ") > 0)"), r)
 	assert.NotContains(t, r, " or ", "no zero-fill branch")
 	assert.Equal(t, 1, strings.Count(r, "> 0"))
@@ -148,14 +148,14 @@ func TestTemplatesQuotedFragmentsMayCarryArithmeticAndNestedCalls(t *testing.T) 
 
 	r := mustExpand(t, `{{ratio {{jobs window=1d}} "{{jobs window=7d}} / 7"}}`, fleet)
 	assert.Contains(t, r, "[1d]")
-	assert.Contains(t, r, "[7d]))) / 7")
+	assert.Contains(t, r, "[7d])) / 7")
 }
 
 func TestTemplatesQuantileUsesNativeHistogramSyntax(t *testing.T) {
 	t.Parallel()
 
 	got := mustExpand(t, "{{quantile 0.95 job=agent}}", exprCtx{filters: []string{"workflow"}, by: labelWorkflow})
-	assert.True(t, strings.HasPrefix(got, `histogram_quantile(0.95, sum by ("gh-aw.workflow.name") (increase({__name__="gh_aw.job.duration",`), got)
+	assert.True(t, strings.HasPrefix(got, `histogram_quantile(0.95, sum by ("gh-aw.workflow.name") (sum_over_time({__name__="gh_aw.job.duration",`), got)
 	assert.NotRegexp(t, `\ble\b`, got, "native histograms do not use le label")
 	assert.NotContains(t, got, "_bucket", "native histograms do not use _bucket suffix")
 	assert.Contains(t, expandErr(t, "{{quantile 95}}", fleet), "(0, 1)")
@@ -166,7 +166,7 @@ func TestTemplatesRateSwitchesToRateIntervalAndPerHourScalesIt(t *testing.T) {
 	t.Parallel()
 
 	assert.Equal(t,
-		`sum by ("gh-aw.safe_output.type") (rate({__name__="gh_aw.workflow.output.items","gh-aw.workflow.name"=~"$workflow"}[$__rate_interval])) * 3600`,
+		`sum by ("gh-aw.safe_output.type") (sum_over_time({__name__="gh_aw.workflow.output.items","gh-aw.workflow.name"=~"$workflow"}[$__rate_interval]) * 1000 / $__rate_interval_ms) * 3600`,
 		mustExpand(t, "{{per_hour {{outputs fn=rate by=output_type}}}}", scoped))
 }
 
@@ -289,7 +289,7 @@ func TestSLIMinimalValidDocumentLoads(t *testing.T) {
 	require.Len(t, defs.SLIs, 1)
 	expr, err := defs.SLIs[0].Expr(fleet)
 	require.NoError(t, err)
-	assert.True(t, strings.HasPrefix(expr, "sum(histogram_count(increase("), expr)
+	assert.True(t, strings.HasPrefix(expr, "sum(count_over_time("), expr)
 }
 
 func TestSLIRejectsUnknownFieldsBadFactorsDirectionsAndMisplacedAmber(t *testing.T) {

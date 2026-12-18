@@ -130,7 +130,7 @@
       "id": 1,
       "type": "table",
       "title": "Quality SLIs per workflow (worst first, click a workflow to drill down)",
-      "description": "Which workflows are violating the Quality SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Jobs in window\" is the number of runs in the selected SLO window: low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: Q1, Q2, Q3.",
+      "description": "Which workflows are violating the Quality SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Agent runs\" is the number of agent runs in the selected SLO window: low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: Q1, Q2, Q3.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -148,7 +148,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "((sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"=\"success\"}[$slo_window])))) / ((sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window])))) > 0)) or (((sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window])))) > 0) * 0)",
+          "expr": "((sum by (\"gh-aw.workflow.name\") (count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"=\"success\"}[$slo_window]))) / ((sum by (\"gh-aw.workflow.name\") (count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"!=\"\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window]))) > 0)) or (((sum by (\"gh-aw.workflow.name\") (count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"!=\"\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window]))) > 0) * 0)",
           "legendFormat": "__auto",
           "instant": true,
           "range": false,
@@ -160,7 +160,7 @@
             "uid": "${ds}"
           },
           "refId": "B",
-          "expr": "((sum by (\"gh-aw.workflow.name\") (increase({__name__=\"gh_aw.tool_calls\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.tool.status\"=\"ok\"}[$slo_window]))) / ((sum by (\"gh-aw.workflow.name\") (increase({__name__=\"gh_aw.tool_calls\",\"gh-aw.workflow.name\"=~\"$workflow\"}[$slo_window]))) > 0)) or (((sum by (\"gh-aw.workflow.name\") (increase({__name__=\"gh_aw.tool_calls\",\"gh-aw.workflow.name\"=~\"$workflow\"}[$slo_window]))) > 0) * 0)",
+          "expr": "((sum by (\"gh-aw.workflow.name\") (sum_over_time({__name__=\"gh_aw.tool_calls\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.tool.status\"=\"ok\"}[$slo_window]))) / ((sum by (\"gh-aw.workflow.name\") (sum_over_time({__name__=\"gh_aw.tool_calls\",\"gh-aw.workflow.name\"=~\"$workflow\"}[$slo_window]))) > 0)) or (((sum by (\"gh-aw.workflow.name\") (sum_over_time({__name__=\"gh_aw.tool_calls\",\"gh-aw.workflow.name\"=~\"$workflow\"}[$slo_window]))) > 0) * 0)",
           "legendFormat": "__auto",
           "instant": true,
           "range": false,
@@ -172,7 +172,7 @@
             "uid": "${ds}"
           },
           "refId": "C",
-          "expr": "((sum by (\"gh-aw.workflow.name\") (increase({__name__=\"gh_aw.workflow.output.items\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.safe_output.type\"=\"report_incomplete\"}[$slo_window]))) / ((sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window])))) > 0)) or (((sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window])))) > 0) * 0)",
+          "expr": "((sum by (\"gh-aw.workflow.name\") (sum_over_time({__name__=\"gh_aw.workflow.output.items\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.safe_output.type\"=\"report_incomplete\"}[$slo_window]))) / ((sum by (\"gh-aw.workflow.name\") (count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window]))) > 0)) or (((sum by (\"gh-aw.workflow.name\") (count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window]))) > 0) * 0)",
           "legendFormat": "__auto",
           "instant": true,
           "range": false,
@@ -184,7 +184,7 @@
             "uid": "${ds}"
           },
           "refId": "D",
-          "expr": "sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window])))",
+          "expr": "sum by (\"gh-aw.workflow.name\") (count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window]))",
           "legendFormat": "__auto",
           "instant": true,
           "range": false,
@@ -317,7 +317,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Jobs in window"
+              "options": "Agent runs"
             },
             "properties": [
               {
@@ -337,7 +337,7 @@
                 "value": [
                   {
                     "title": "Drill down into this workflow",
-                    "url": "/d/gh-aw-workflow-drilldown?var-workflow=${__data.fields.gh-aw.workflow.name}&${__url_time_range}&var-ds=${ds}&var-gh_repo=${gh_repo}"
+                    "url": "/d/gh-aw-workflow-drilldown?var-workflow=${__data.fields[\"gh-aw.workflow.name\"]}&${__url_time_range}&var-ds=${ds}&var-gh_repo=${gh_repo}"
                   }
                 ]
               }
@@ -370,7 +370,7 @@
               "Value #A": "Q1 Job success ratio",
               "Value #B": "Q2 Tool call success ratio",
               "Value #C": "Q3 Incomplete-run rate",
-              "Value #D": "Jobs in window"
+              "Value #D": "Agent runs"
             }
           }
         }
@@ -398,7 +398,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"=\"success\"}[$slo_window])))) / ((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window])))) > 0)) or (((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window])))) > 0) * 0)",
+          "expr": "((sum(count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"=\"success\"}[$slo_window]))) / ((sum(count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"!=\"\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window]))) > 0)) or (((sum(count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"!=\"\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window]))) > 0) * 0)",
           "legendFormat": "Q1 Job success ratio",
           "instant": false,
           "range": true
@@ -536,7 +536,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "((sum(increase({__name__=\"gh_aw.tool_calls\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.tool.status\"=\"ok\"}[$slo_window]))) / ((sum(increase({__name__=\"gh_aw.tool_calls\",\"gh-aw.workflow.name\"=~\"$workflow\"}[$slo_window]))) > 0)) or (((sum(increase({__name__=\"gh_aw.tool_calls\",\"gh-aw.workflow.name\"=~\"$workflow\"}[$slo_window]))) > 0) * 0)",
+          "expr": "((sum(sum_over_time({__name__=\"gh_aw.tool_calls\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.tool.status\"=\"ok\"}[$slo_window]))) / ((sum(sum_over_time({__name__=\"gh_aw.tool_calls\",\"gh-aw.workflow.name\"=~\"$workflow\"}[$slo_window]))) > 0)) or (((sum(sum_over_time({__name__=\"gh_aw.tool_calls\",\"gh-aw.workflow.name\"=~\"$workflow\"}[$slo_window]))) > 0) * 0)",
           "legendFormat": "Q2 Tool call success ratio",
           "instant": false,
           "range": true
@@ -674,7 +674,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "((sum(increase({__name__=\"gh_aw.workflow.output.items\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.safe_output.type\"=\"report_incomplete\"}[$slo_window]))) / ((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window])))) > 0)) or (((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window])))) > 0) * 0)",
+          "expr": "((sum(sum_over_time({__name__=\"gh_aw.workflow.output.items\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.safe_output.type\"=\"report_incomplete\"}[$slo_window]))) / ((sum(count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window]))) > 0)) or (((sum(count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window]))) > 0) * 0)",
           "legendFormat": "Q3 Incomplete-run rate",
           "instant": false,
           "range": true
@@ -793,8 +793,8 @@
     {
       "id": 5,
       "type": "timeseries",
-      "title": "Jobs per hour by result",
-      "description": "Job outcome mix over time: shows how many jobs per hour ended as success, failure, timed_out, or cancelled. A growing failure or timed_out band indicates a quality problem. [Tier A]\nSLI: Q1.",
+      "title": "Agent jobs per day by result",
+      "description": "Agent job outcome mix over time (24h rolling window): how many agent jobs ended as success, failure, timed_out, or cancelled. A growing failure or timed_out band indicates a quality problem. [Tier A]\nSLI: Q1.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -812,8 +812,8 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "sum by (\"cicd.pipeline.task.run.result\") (histogram_count(rate({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\"}[$__rate_interval]))) * 3600",
-          "legendFormat": "{{cicd_pipeline_task_run_result}}",
+          "expr": "sum by (\"cicd.pipeline.task.run.result\") (count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\",\"cicd.pipeline.task.run.result\"!=\"\"}[1d]))",
+          "legendFormat": "{{cicd.pipeline.task.run.result}}",
           "instant": false,
           "range": true
         }
@@ -873,8 +873,8 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "sum by (\"error.type\") (histogram_count(increase({__name__=\"gen_ai.invoke_agent.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"error.type\"!=\"\"}[$slo_window])))",
-          "legendFormat": "{{error_type}}",
+          "expr": "sum by (\"error.type\") (count_over_time({__name__=\"gen_ai.invoke_agent.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"error.type\"!=\"\"}[$slo_window]))",
+          "legendFormat": "{{error.type}}",
           "instant": true,
           "range": false
         }

@@ -73,14 +73,14 @@ slis:
     dir: max
     slo: 0.02
     amber: 0.04
-    expr: "{{ratio {{jobs result=timed_out}} {{jobs result!=cancelled}}}}"
+    expr: "{{ratio {{jobs result=timed_out}} {{jobs result!= result!=cancelled}}}}"
     alert:
       name: GhAwTimedOutJobs
       window: 6h
       for: 15m
       severity: warning
       min_jobs: 5
-      min_jobs_where: result!=cancelled
+      min_jobs_where: result!= result!=cancelled
       summary: gh-aw timeout ratio above the 2% SLO
       description: Jobs are hitting their timeout. Open the Availability scan dashboard to see which workflows.
 
@@ -145,8 +145,9 @@ slis:
     slo: 0.6
     amber: 0.4
     expr: >-
-      {{ratio {{jobs job=agent result=success window=1d}}
-      "{{jobs job=agent result=success window=7d}} / 7"}}
+      ({{ratio {{jobs job=agent result=success window=1d}}
+      "{{jobs job=agent result=success window=7d}} / 7"}})
+      and ({{jobs job=agent result=success window=7d}} >= 7)
 
   - id: T2
     factor: throughput
@@ -157,7 +158,9 @@ slis:
     dir: min
     slo: 0.5
     amber: 0.3
-    expr: "{{ratio {{outputs type!=noop}} {{jobs job=agent}}}}"
+    expr: >-
+      ({{ratio {{outputs type!=noop}} {{jobs job=agent}}}})
+      and ({{jobs job=agent}} >= 5)
 
   - id: Q1
     factor: quality
@@ -167,14 +170,14 @@ slis:
     dir: min
     slo: 0.95
     amber: 0.9
-    expr: "{{ratio {{jobs result=success}} {{jobs result!=cancelled}}}}"
+    expr: "{{ratio {{jobs result=success}} {{jobs result!= result!=cancelled}}}}"
     alert:
       name: GhAwHighFailureRate
       window: 1h
       for: 15m
       severity: warning
       min_jobs: 5
-      min_jobs_where: result!=cancelled
+      min_jobs_where: result!= result!=cancelled
       summary: gh-aw job success ratio below the 95% SLO
       description: Open the Quality scan dashboard to see which workflows are failing.
 

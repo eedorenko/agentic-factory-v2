@@ -5,7 +5,7 @@ groups:
     rules:
       - alert: GhAwFleetSilent
         expr: |
-          (((round(sum(histogram_count(increase({__name__="gh_aw.job.duration"}[6h]))))) or vector(0))) < 1
+          (((round(sum(count_over_time({__name__="gh_aw.job.duration"}[6h])))) or vector(0))) < 1
         for: 0m
         labels:
           severity: warning
@@ -16,7 +16,7 @@ groups:
 
       - alert: GhAwTimedOutJobs
         expr: |
-          (((sum(histogram_count(increase({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"="timed_out"}[6h])))) / ((sum(histogram_count(increase({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"!="cancelled"}[6h])))) > 0)) or (((sum(histogram_count(increase({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"!="cancelled"}[6h])))) > 0) * 0)) > 0.02 and on() (sum(histogram_count(increase({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"!="cancelled"}[6h]))) >= 5)
+          (((sum(count_over_time({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"="timed_out"}[6h]))) / ((sum(count_over_time({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"!="","cicd.pipeline.task.run.result"!="cancelled"}[6h]))) > 0)) or (((sum(count_over_time({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"!="","cicd.pipeline.task.run.result"!="cancelled"}[6h]))) > 0) * 0)) > 0.02 and on() (sum(count_over_time({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"!="","cicd.pipeline.task.run.result"!="cancelled"}[6h])) >= 5)
         for: 15m
         labels:
           severity: warning
@@ -38,7 +38,7 @@ groups:
 
       - alert: GhAwSlowAgentJobs
         expr: |
-          (histogram_quantile(0.95, sum(increase({__name__="gh_aw.job.duration","gh-aw.job.name"="agent"}[6h])))) > 1200 and on() (sum(histogram_count(increase({__name__="gh_aw.job.duration","gh-aw.job.name"="agent"}[6h]))) >= 5)
+          (histogram_quantile(0.95, sum(sum_over_time({__name__="gh_aw.job.duration","gh-aw.job.name"="agent"}[6h])))) > 1200 and on() (sum(count_over_time({__name__="gh_aw.job.duration","gh-aw.job.name"="agent"}[6h])) >= 5)
         for: 30m
         labels:
           severity: warning
@@ -49,7 +49,7 @@ groups:
 
       - alert: GhAwHighFailureRate
         expr: |
-          (((sum(histogram_count(increase({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"="success"}[1h])))) / ((sum(histogram_count(increase({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"!="cancelled"}[1h])))) > 0)) or (((sum(histogram_count(increase({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"!="cancelled"}[1h])))) > 0) * 0)) < 0.95 and on() (sum(histogram_count(increase({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"!="cancelled"}[1h]))) >= 5)
+          (((sum(count_over_time({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"="success"}[1h]))) / ((sum(count_over_time({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"!="","cicd.pipeline.task.run.result"!="cancelled"}[1h]))) > 0)) or (((sum(count_over_time({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"!="","cicd.pipeline.task.run.result"!="cancelled"}[1h]))) > 0) * 0)) < 0.95 and on() (sum(count_over_time({__name__="gh_aw.job.duration","cicd.pipeline.task.run.result"!="","cicd.pipeline.task.run.result"!="cancelled"}[1h])) >= 5)
         for: 15m
         labels:
           severity: warning
@@ -60,7 +60,7 @@ groups:
 
       - alert: GhAwHighIncompleteRate
         expr: |
-          (((sum(increase({__name__="gh_aw.workflow.output.items","gh-aw.safe_output.type"="report_incomplete"}[6h]))) / ((sum(histogram_count(increase({__name__="gh_aw.job.duration","gh-aw.job.name"="agent"}[6h])))) > 0)) or (((sum(histogram_count(increase({__name__="gh_aw.job.duration","gh-aw.job.name"="agent"}[6h])))) > 0) * 0)) > 0.05 and on() (sum(histogram_count(increase({__name__="gh_aw.job.duration","gh-aw.job.name"="agent"}[6h]))) >= 5)
+          (((sum(sum_over_time({__name__="gh_aw.workflow.output.items","gh-aw.safe_output.type"="report_incomplete"}[6h]))) / ((sum(count_over_time({__name__="gh_aw.job.duration","gh-aw.job.name"="agent"}[6h]))) > 0)) or (((sum(count_over_time({__name__="gh_aw.job.duration","gh-aw.job.name"="agent"}[6h]))) > 0) * 0)) > 0.05 and on() (sum(count_over_time({__name__="gh_aw.job.duration","gh-aw.job.name"="agent"}[6h])) >= 5)
         for: 30m
         labels:
           severity: warning
@@ -71,7 +71,7 @@ groups:
 
       - alert: GhAwTokenBurnSpike
         expr: |
-          ((((sum(increase({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input"}[1d])) + sum(increase({__name__="gen_ai.client.token.usage","gen_ai.token.type"="output"}[1d])) + (sum(increase({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input_cache_write"}[1d])) or (sum(increase({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input"}[1d])) * 0)))) / (((sum(increase({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input"}[7d])) + sum(increase({__name__="gen_ai.client.token.usage","gen_ai.token.type"="output"}[7d])) + (sum(increase({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input_cache_write"}[7d])) or (sum(increase({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input"}[7d])) * 0))) / 7) > 0)) or ((((sum(increase({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input"}[7d])) + sum(increase({__name__="gen_ai.client.token.usage","gen_ai.token.type"="output"}[7d])) + (sum(increase({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input_cache_write"}[7d])) or (sum(increase({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input"}[7d])) * 0))) / 7) > 0) * 0)) > 2
+          ((((sum(sum_over_time({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input"}[1d])) + sum(sum_over_time({__name__="gen_ai.client.token.usage","gen_ai.token.type"="output"}[1d])) + (sum(sum_over_time({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input_cache_write"}[1d])) or (sum(sum_over_time({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input"}[1d])) * 0)))) / (((sum(sum_over_time({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input"}[7d])) + sum(sum_over_time({__name__="gen_ai.client.token.usage","gen_ai.token.type"="output"}[7d])) + (sum(sum_over_time({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input_cache_write"}[7d])) or (sum(sum_over_time({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input"}[7d])) * 0))) / 7) > 0)) or ((((sum(sum_over_time({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input"}[7d])) + sum(sum_over_time({__name__="gen_ai.client.token.usage","gen_ai.token.type"="output"}[7d])) + (sum(sum_over_time({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input_cache_write"}[7d])) or (sum(sum_over_time({__name__="gen_ai.client.token.usage","gen_ai.token.type"="input"}[7d])) * 0))) / 7) > 0) * 0)) > 2
         for: 1h
         labels:
           severity: warning

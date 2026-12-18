@@ -273,16 +273,20 @@ func (c *Client) DeployDashboard(ctx context.Context, d ImportedDashboard, folde
 // ---------------------------------------------------------------- verify (section 8.5)
 
 var (
-	rangeVar       = regexp.MustCompile(`\$\{?__range\}?`)
-	rateIntervalRe = regexp.MustCompile(`\$\{?__rate_interval\}?`)
-	sloWindowVar   = regexp.MustCompile(`\$\{?slo_window\}?`)
-	priceVar       = regexp.MustCompile(`\$\{?price_[a-z_]+\}?`)
-	filterVar      = regexp.MustCompile(`\$\{?(workflow|job|engine|model|result)\}?`)
+	rangeVar         = regexp.MustCompile(`\$\{?__range\}?`)
+	rateIntervalMsRe = regexp.MustCompile(`\$\{?__rate_interval_ms\}?`)
+	rateIntervalRe   = regexp.MustCompile(`\$\{?__rate_interval\}?`)
+	sloWindowVar     = regexp.MustCompile(`\$\{?slo_window\}?`)
+	priceVar         = regexp.MustCompile(`\$\{?price_[a-z_]+\}?`)
+	filterVar        = regexp.MustCompile(`\$\{?(workflow|job|engine|model|result)\}?`)
 )
 
 // substituteVariables replaces dashboard variables so a query can run outside the dashboard.
 func substituteVariables(expr string) string {
 	expr = rangeVar.ReplaceAllString(expr, "7d")
+	// Replace $__rate_interval_ms (300000) before $__rate_interval (5m) so the _ms
+	// suffix is not consumed by the shorter pattern.
+	expr = rateIntervalMsRe.ReplaceAllString(expr, "300000")
 	expr = rateIntervalRe.ReplaceAllString(expr, "5m")
 	expr = sloWindowVar.ReplaceAllString(expr, "7d")
 	expr = priceVar.ReplaceAllString(expr, "0")

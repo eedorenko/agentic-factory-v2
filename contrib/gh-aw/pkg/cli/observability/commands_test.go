@@ -666,4 +666,6 @@ func TestSubstituteVariables(t *testing.T) {
 
 	got := substituteVariables(`increase(m{a=~"$workflow",b=~"${job}"}[$slo_window]) * ($price_in - $price_cache_read) / $__range + rate(x[$__rate_interval])`)
 	assert.Equal(t, `increase(m{a=~".*",b=~".*"}[7d]) * (0 - 0) / 7d + rate(x[5m])`, got)
+	gotMs := substituteVariables(`sum_over_time(x[$__rate_interval]) * 1000 / $__rate_interval_ms`)
+	assert.Equal(t, `sum_over_time(x[5m]) * 1000 / 300000`, gotMs)
 }

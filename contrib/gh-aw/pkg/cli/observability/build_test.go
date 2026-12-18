@@ -455,7 +455,7 @@ func TestSLOWindowVariableIsDefinedWhereverItIsUsed(t *testing.T) {
 }
 
 var (
-	builtinVars  = []string{"__range", "__rate_interval", "__interval", "__field", "__data", "ds"}
+	builtinVars  = []string{"__range", "__rate_interval", "__rate_interval_ms", "__interval", "__field", "__data", "ds"}
 	variableUse  = regexp.MustCompile(`\$\{?([A-Za-z_][A-Za-z0-9_]*)`)
 	metricNameRe = regexp.MustCompile(`__name__="([^"]+)"`)
 	byClause     = regexp.MustCompile(`\bby \(([^)]*)\)`)
@@ -600,7 +600,7 @@ func TestTierBRatioPanelsShowNoDataWhileTheirMetricIsNotEmitted(t *testing.T) {
 			found = true
 			for _, expr := range p.exprs() {
 				assert.NotContains(t, expr, " or ", "no zero-fill branch")
-				assert.True(t, strings.HasPrefix(expr, `(sum(increase({__name__="gh_aw.ai.credits.usage"`), expr)
+				assert.True(t, strings.HasPrefix(expr, `(sum(sum_over_time({__name__="gh_aw.ai.credits.usage"`), expr)
 			}
 			assert.Equal(t, "No data", p.defaults()["noValue"])
 		}

@@ -130,7 +130,7 @@
       "id": 1,
       "type": "table",
       "title": "Throughput SLIs per workflow (worst first, click a workflow to drill down)",
-      "description": "Which workflows are violating the Throughput SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Jobs in window\" is the number of runs in the selected SLO window: low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: T1, T2.",
+      "description": "Which workflows are violating the Throughput SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. \"Agent runs\" is the number of agent runs in the selected SLO window: low counts mean less statistical confidence. Click a workflow name to drill down. [Tier A]\nSLI: T1, T2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -148,7 +148,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "((sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\",\"cicd.pipeline.task.run.result\"=\"success\"}[1d])))) / ((sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\",\"cicd.pipeline.task.run.result\"=\"success\"}[7d]))) / 7) > 0)) or (((sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\",\"cicd.pipeline.task.run.result\"=\"success\"}[7d]))) / 7) > 0) * 0)",
+          "expr": "((sum by (\"gh-aw.workflow.name\") (count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\",\"cicd.pipeline.task.run.result\"=\"success\"}[1d]))) / ((sum by (\"gh-aw.workflow.name\") (count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\",\"cicd.pipeline.task.run.result\"=\"success\"}[7d])) / 7) > 0)) or (((sum by (\"gh-aw.workflow.name\") (count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\",\"cicd.pipeline.task.run.result\"=\"success\"}[7d])) / 7) > 0) * 0)",
           "legendFormat": "__auto",
           "instant": true,
           "range": false,
@@ -160,7 +160,7 @@
             "uid": "${ds}"
           },
           "refId": "B",
-          "expr": "((sum by (\"gh-aw.workflow.name\") (increase({__name__=\"gh_aw.workflow.output.items\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.safe_output.type\"!=\"noop\"}[$slo_window]))) / ((sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window])))) > 0)) or (((sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window])))) > 0) * 0)",
+          "expr": "((sum by (\"gh-aw.workflow.name\") (sum_over_time({__name__=\"gh_aw.workflow.output.items\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.safe_output.type\"!=\"noop\"}[$slo_window]))) / ((sum by (\"gh-aw.workflow.name\") (count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window]))) > 0)) or (((sum by (\"gh-aw.workflow.name\") (count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window]))) > 0) * 0)",
           "legendFormat": "__auto",
           "instant": true,
           "range": false,
@@ -172,31 +172,7 @@
             "uid": "${ds}"
           },
           "refId": "C",
-          "expr": "sum by (\"gh-aw.workflow.name\") (histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"cicd.pipeline.task.run.result\"!=\"cancelled\"}[$slo_window])))",
-          "legendFormat": "__auto",
-          "instant": true,
-          "range": false,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "refId": "D",
-          "expr": "sum by (\"gh-aw.workflow.name\") (increase({__name__=\"gh_aw.workflow.output.items\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.safe_output.type\"=\"create_pull_request\"}[$slo_window]))",
-          "legendFormat": "__auto",
-          "instant": true,
-          "range": false,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "refId": "E",
-          "expr": "sum by (\"gh-aw.workflow.name\") (increase({__name__=\"gh_aw.workflow.output.items\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.safe_output.type\"=\"merge_pr\"}[$slo_window]))",
+          "expr": "sum by (\"gh-aw.workflow.name\") (count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window]))",
           "legendFormat": "__auto",
           "instant": true,
           "range": false,
@@ -295,31 +271,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Jobs in window"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "short"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Pull requests opened (proxy)"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "short"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "PRs merged (proxy)"
+              "options": "Agent runs"
             },
             "properties": [
               {
@@ -339,7 +291,7 @@
                 "value": [
                   {
                     "title": "Drill down into this workflow",
-                    "url": "/d/gh-aw-workflow-drilldown?var-workflow=${__data.fields.gh-aw.workflow.name}&${__url_time_range}&var-ds=${ds}&var-gh_repo=${gh_repo}"
+                    "url": "/d/gh-aw-workflow-drilldown?var-workflow=${__data.fields[\"gh-aw.workflow.name\"]}&${__url_time_range}&var-ds=${ds}&var-gh_repo=${gh_repo}"
                   }
                 ]
               }
@@ -371,9 +323,7 @@
             "renameByName": {
               "Value #A": "T1 Throughput vs baseline",
               "Value #B": "T2 Productive outputs per agent run",
-              "Value #C": "Jobs in window",
-              "Value #D": "Pull requests opened (proxy)",
-              "Value #E": "PRs merged (proxy)"
+              "Value #C": "Agent runs"
             }
           }
         }
@@ -401,7 +351,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\",\"cicd.pipeline.task.run.result\"=\"success\"}[1d])))) / ((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\",\"cicd.pipeline.task.run.result\"=\"success\"}[7d]))) / 7) > 0)) or (((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\",\"cicd.pipeline.task.run.result\"=\"success\"}[7d]))) / 7) > 0) * 0)",
+          "expr": "((sum(count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\",\"cicd.pipeline.task.run.result\"=\"success\"}[1d]))) / ((sum(count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\",\"cicd.pipeline.task.run.result\"=\"success\"}[7d])) / 7) > 0)) or (((sum(count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\",\"cicd.pipeline.task.run.result\"=\"success\"}[7d])) / 7) > 0) * 0)",
           "legendFormat": "T1 Throughput vs baseline",
           "instant": false,
           "range": true
@@ -539,7 +489,7 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "((sum(increase({__name__=\"gh_aw.workflow.output.items\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.safe_output.type\"!=\"noop\"}[$slo_window]))) / ((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window])))) > 0)) or (((sum(histogram_count(increase({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window])))) > 0) * 0)",
+          "expr": "((sum(sum_over_time({__name__=\"gh_aw.workflow.output.items\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.safe_output.type\"!=\"noop\"}[$slo_window]))) / ((sum(count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window]))) > 0)) or (((sum(count_over_time({__name__=\"gh_aw.job.duration\",\"gh-aw.workflow.name\"=~\"$workflow\",\"gh-aw.job.name\"=\"agent\"}[$slo_window]))) > 0) * 0)",
           "legendFormat": "T2 Productive outputs per agent run",
           "instant": false,
           "range": true
@@ -659,8 +609,8 @@
     {
       "id": 4,
       "type": "timeseries",
-      "title": "Safe-output items per hour by type",
-      "description": "Safe-output items produced per hour, broken down by type. Shows what the fleet is delivering over time. PR and merge counts are a repo-specific proxy; they are not an SLO. [Tier A]\nSLI: T2.",
+      "title": "Safe-output items per day by type",
+      "description": "Safe-output items produced per day (24h rolling window), broken down by type. Shows what the fleet is delivering over time. PR and merge counts are a repo-specific proxy; they are not an SLO. [Tier A]\nSLI: T2.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -678,8 +628,8 @@
             "uid": "${ds}"
           },
           "refId": "A",
-          "expr": "sum by (\"gh-aw.safe_output.type\") (rate({__name__=\"gh_aw.workflow.output.items\",\"gh-aw.workflow.name\"=~\"$workflow\"}[$__rate_interval])) * 3600",
-          "legendFormat": "{{gh_aw_safe_output_type}}",
+          "expr": "sum by (\"gh-aw.safe_output.type\") (sum_over_time({__name__=\"gh_aw.workflow.output.items\",\"gh-aw.workflow.name\"=~\"$workflow\"}[1d]))",
+          "legendFormat": "{{gh-aw.safe_output.type}}",
           "instant": false,
           "range": true
         }

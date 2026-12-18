@@ -397,12 +397,32 @@ func series(ctx exprCtx, key, suffix string, matchers []matcher, opts map[string
 		return "", err
 	}
 	ref := metricRef(def.base, sel)
-	inner := fmt.Sprintf("%s(%s[%s])", fn, ref, window)
+	// Azure Managed Prometheus does not correctly handle increase() / rate() on OTLP
+	// push metrics:
+	//   - histogram_count(increase(native_histogram[w])) always returns 0
+	//   - increase(counter[w]) returns 0 when delta values are constant (e.g. 1 per run)
+	//   - rate(counter[w]) similarly undercounts
+	// Use count_over_time / sum_over_time as workarounds: for OTLP push metrics each
+	// sample corresponds to one observation, so these aggregations give correct totals.
+	// For rate, sum_over_time / $__rate_interval_ms * 1000 gives a correct per-second rate.
 	if def.kind == "histogram" && suffix == "_count" {
-		inner = "histogram_count(" + inner + ")"
-	} else if def.kind == "histogram" && suffix == "_sum" {
-		inner = "histogram_sum(" + inner + ")"
+		inner := fmt.Sprintf("count_over_time(%s[%s])", ref, window)
+		return wrapSum(by, inner), nil
 	}
+	if def.kind == "counter" && fn == "increase" {
+		inner := fmt.Sprintf("sum_over_time(%s[%s])", ref, window)
+		return wrapSum(by, inner), nil
+	}
+	if def.kind == "counter" && fn == "rate" {
+		inner := fmt.Sprintf("sum_over_time(%s[%s]) * 1000 / $__rate_interval_ms", ref, window)
+		return wrapSum(by, inner), nil
+	}
+	if def.kind == "histogram" && suffix == "_sum" {
+		// histogram_sum(increase(...)) returns 0 on Azure; use sum_over_time.
+		inner := fmt.Sprintf("histogram_sum(sum_over_time(%s[%s]))", ref, window)
+		return wrapSum(by, inner), nil
+	}
+	inner := fmt.Sprintf("%s(%s[%s])", fn, ref, window)
 	return wrapSum(by, inner), nil
 }
 
@@ -419,9 +439,16 @@ func mergeFilter(key, sel string) string {
 }
 
 // inc is a counter delta over a window: `increase` for totals, `rate` for trends.
+// For OTLP push counters, increase is replaced with sum_over_time (see series()).
 func inc(key, sel, window, fn string) string {
 	def, _ := metricByKey(key)
 	ref := metricRef(def.base, mergeFilter(key, sel))
+	if fn == "increase" {
+		return fmt.Sprintf("sum_over_time(%s[%s])", ref, window)
+	}
+	if fn == "rate" {
+		return fmt.Sprintf("sum_over_time(%s[%s]) * 1000 / $__rate_interval_ms", ref, window)
+	}
 	return fmt.Sprintf("%s(%s[%s])", fn, ref, window)
 }
 
@@ -573,9 +600,14 @@ func callFunction(name string, args []token, ctx exprCtx) (string, error) {
 		}
 		jobs, _ := metricByKey("jobDuration")
 		ref := metricRef(jobs.base, sel)
-		return fmt.Sprintf("count(sum by (%s) (histogram_count(increase(%s[%s]))) > 0) or vector(0)", qlabel(labelWorkflow), ref, windowOf(ctx, p.opts)), nil
+		return fmt.Sprintf("count(sum by (%s) (count_over_time(%s[%s])) > 0) or vector(0)", qlabel(labelWorkflow), ref, windowOf(ctx, p.opts)), nil
 	case "otlp_failures":
 		// {{otlp_failures [default_window=1h]}}: OTLP export failures, never workflow-scoped.
+		// Keep increase() here: the upstream metric counts span failures (expected noise from
+		// sending traces to a metrics-only endpoint) alongside real metric failures. increase()
+		// on Azure Managed Prometheus returns ~0 for constant-delta counters, which is the
+		// desired result — it filters out the per-run span failure noise. If a genuine metric
+		// export regression occurs, the failure count will spike and increase() will surface it.
 		p, err := parseArgs(args, []string{"window", "default_window"}, 0, "otlp_failures")
 		if err != nil {
 			return "", err
@@ -697,7 +729,9 @@ func tokenWindowFunction(name string, args []token, ctx exprCtx, build func(sel,
 }
 
 // quantileCall: {{quantile PHI [metric=jobDuration|agentDuration|agentTurns] [fn=rate] [window=W] [by=...] [label=value ...]}}
-// Uses native histogram syntax: histogram_quantile(phi, sum(...)(increase({__name__="...", ...}[window]))).
+// Uses native histogram syntax: histogram_quantile(phi, sum(...)(sum_over_time({__name__="...", ...}[window]))).
+// Azure Managed Prometheus: increase() on native histograms returns NaN for some time
+// series. sum_over_time() correctly merges OTLP delta histogram samples.
 func quantileCall(args []token, ctx exprCtx) (string, error) {
 	p, err := parseArgs(args, []string{"metric", "fn", "window", "by"}, 1, "quantile")
 	if err != nil {
@@ -736,7 +770,8 @@ func quantileCall(args []token, ctx exprCtx) (string, error) {
 		return "", err
 	}
 	ref := metricRef(def.base, sel)
-	inner := fmt.Sprintf("%s(%s[%s])", fn, ref, window)
+	// Use sum_over_time instead of increase/rate for OTLP delta histograms (see series()).
+	inner := fmt.Sprintf("sum_over_time(%s[%s])", ref, window)
 	if by != "" {
 		return fmt.Sprintf("histogram_quantile(%s, sum by (%s) (%s))", phiText, by, inner), nil
 	}

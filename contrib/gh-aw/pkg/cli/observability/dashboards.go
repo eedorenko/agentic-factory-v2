@@ -81,12 +81,12 @@ func (d *Definitions) derivedTable(p obj, slis []*SLI, ctx exprCtx, file, where 
 		targets = append(targets, target{Expr: expr})
 		columns = append(columns, column{name: s.ID + " " + s.Title, sli: s})
 	}
-	jobsExpr, err := expand("{{jobs result!=cancelled by=workflow}}", ctx)
+	agentRunsExpr, err := expand("{{jobs job=agent by=workflow}}", ctx)
 	if err != nil {
 		return nil, failf(file, where, "%s", err.Error())
 	}
-	targets = append(targets, target{Expr: jobsExpr})
-	columns = append(columns, column{name: "Jobs in window", unit: "short"})
+	targets = append(targets, target{Expr: agentRunsExpr})
+	columns = append(columns, column{name: "Agent runs", unit: "short"})
 
 	extras, _ := p.list("columns")
 	for i, raw := range extras {
@@ -132,7 +132,7 @@ func (d *Definitions) derivedTable(p obj, slis []*SLI, ctx exprCtx, file, where 
 		"matcher", kv("id", "byName", "options", labelWorkflow),
 		"properties", []any{kv("id", "links", "value", []any{kv(
 			"title", "Drill down into this workflow",
-			"url", "/d/"+drilldownUID+"?var-workflow=${__data.fields."+labelWorkflow+"}&${__url_time_range}&var-ds=${ds}&var-gh_repo=${gh_repo}",
+			"url", `/d/`+drilldownUID+`?var-workflow=${__data.fields["`+labelWorkflow+`"]}&${__url_time_range}&var-ds=${ds}&var-gh_repo=${gh_repo}`,
 		)})},
 	))
 
@@ -141,7 +141,7 @@ func (d *Definitions) derivedTable(p obj, slis []*SLI, ctx exprCtx, file, where 
 	return &Panel{
 		Title: title, Viz: "table", Unit: "short", HasUnit: true,
 		W: floatPtr(24), H: floatPtr(9),
-		Question: fmt.Sprintf(`Which workflows are violating the %s SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. "Jobs in window" is the number of runs in the selected SLO window: low counts mean less statistical confidence. Click a workflow name to drill down.`, factor.Label),
+		Question: fmt.Sprintf(`Which workflows are violating the %s SLOs? Each row is one workflow. SLI columns are coloured red/amber/green against the SLO target. "Agent runs" is the number of agent runs in the selected SLO window: low counts mean less statistical confidence. Click a workflow name to drill down.`, factor.Label),
 		Instant:  boolPtr(true),
 		Transformations: []any{
 			kv("id", "merge", "options", obj{}),

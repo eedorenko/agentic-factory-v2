@@ -102,17 +102,7 @@ dashboards:
     window: $slo_window
     panels:
       - {viz: table, slis: [R1, R2]}
-      - {viz: timeseries, slis: [R1, R2]}
-      - title: Agent job duration distribution
-        viz: heatmap
-        slis: [R1]
-        unit: s
-        w: 12
-        h: 8
-        question: "Agent job duration heatmap: shows where job durations cluster across time. A growing dark band at the top means a slow tail is forming, jobs are taking longer."
-        targets:
-          - expr: "{{series jobDuration _bucket job=agent by=le window=$__rate_interval}}"
-            legend: "{{le}}"
+      - {viz: timeseries, slis: [R1, R2], w: 24, h: 12}
 
   - uid: gh-aw-slo-throughput
     title: "gh-aw / SLO Throughput"
@@ -125,22 +115,20 @@ dashboards:
     panels:
       - viz: table
         slis: [T1, T2]
-        columns:
-          - {name: Pull requests opened (proxy), expr: "{{outputs type=create_pull_request by=workflow}}"}
-          - {name: PRs merged (proxy), expr: "{{outputs type=merge_pr by=workflow}}"}
+        columns: []
       - {viz: timeseries, slis: [T1]}
       - {viz: timeseries, slis: [T2]}
-      - title: Safe-output items per hour by type
+      - title: Safe-output items per day by type
         viz: timeseries
         slis: [T2]
         unit: short
         stack: true
         w: 24
         h: 8
-        question: "Safe-output items produced per hour, broken down by type. Shows what the fleet is delivering over time. PR and merge counts are a repo-specific proxy; they are not an SLO."
+        question: "Safe-output items produced per day (24h rolling window), broken down by type. Shows what the fleet is delivering over time. PR and merge counts are a repo-specific proxy; they are not an SLO."
         targets:
-          - expr: "{{per_hour {{outputs fn=rate by=output_type}}}}"
-            legend: "{{gh_aw_safe_output_type}}"
+          - expr: "{{outputs window=1d by=output_type}}"
+            legend: "{{gh-aw.safe_output.type}}"
 
   - uid: gh-aw-slo-quality
     title: "gh-aw / SLO Quality"
@@ -155,17 +143,17 @@ dashboards:
       - {viz: timeseries, slis: [Q1]}
       - {viz: timeseries, slis: [Q2]}
       - {viz: timeseries, slis: [Q3]}
-      - title: Jobs per hour by result
+      - title: Agent jobs per day by result
         viz: timeseries
         slis: [Q1]
         unit: short
         stack: true
         w: 12
         h: 8
-        question: "Job outcome mix over time: shows how many jobs per hour ended as success, failure, timed_out, or cancelled. A growing failure or timed_out band indicates a quality problem."
+        question: "Agent job outcome mix over time (24h rolling window): how many agent jobs ended as success, failure, timed_out, or cancelled. A growing failure or timed_out band indicates a quality problem."
         targets:
-          - expr: "{{per_hour {{jobs fn=rate by=result}}}}"
-            legend: "{{cicd_pipeline_task_run_result}}"
+          - expr: "{{jobs job=agent by=result result!= window=1d}}"
+            legend: "{{cicd.pipeline.task.run.result}}"
       - title: Agent failures by error type
         viz: bargauge
         slis: [Q1]
@@ -175,7 +163,7 @@ dashboards:
         question: "Agent failure breakdown by error type: what is causing agent invocations to fail? Only invocations that reported a non-empty error_type are counted."
         targets:
           - expr: "{{series agentDuration _count error_type!= by=error_type}}"
-            legend: "{{error_type}}"
+            legend: "{{error.type}}"
 
   - uid: gh-aw-slo-cost
     title: "gh-aw / SLO Cost efficiency"
@@ -229,16 +217,16 @@ dashboards:
     filters: [workflow, job]
     window: $__range
     panels:
-      - title: Jobs completed
+      - title: Agent runs
         viz: stat
         unit: short
         w: 6
         h: 5
         filters: [workflow, job, result]
         link: actions
-        question: How many jobs of this workflow finished in the selected range?
+        question: How many agent runs of this workflow finished in the selected range?
         targets:
-          - expr: "{{jobs by=workflow}}"
+          - expr: "{{jobs job=agent by=workflow}}"
       - title: Job failure rate
         viz: stat
         unit: percentunit
@@ -254,9 +242,9 @@ dashboards:
         w: 6
         h: 5
         filters: [workflow, job, result]
-        question: How long do the slowest 5% of jobs take? Default buckets are coarse above 1 hour.
+        question: How long do the slowest 5% of agent jobs take? Matches R1 (agent jobs only).
         targets:
-          - expr: "{{quantile 0.95}}"
+          - expr: "{{quantile 0.95 job=agent}}"
       - title: Turns p50 / p95
         viz: stat
         unit: "{turn}"
@@ -277,21 +265,21 @@ dashboards:
         filters: [workflow, job, result]
         question: Is job duration drifting up, and do failures take longer than successes?
         targets:
-          - expr: "{{quantile 0.5 fn=rate by=result}}"
-            legend: "p50 {{cicd_pipeline_task_run_result}}"
-          - expr: "{{quantile 0.95 fn=rate by=result}}"
-            legend: "p95 {{cicd_pipeline_task_run_result}}"
-      - title: Jobs per hour by result
+          - expr: "{{quantile 0.5 fn=rate by=result result!=}}"
+            legend: "p50 {{cicd.pipeline.task.run.result}}"
+          - expr: "{{quantile 0.95 fn=rate by=result result!=}}"
+            legend: "p95 {{cicd.pipeline.task.run.result}}"
+      - title: Agent jobs per day by result
         viz: timeseries
         unit: short
         stack: true
         w: 12
         h: 8
         filters: [workflow, job, result]
-        question: When did failures, timeouts and cancellations happen?
+        question: When did failures, timeouts and cancellations happen? (24h rolling window, agent jobs only)
         targets:
-          - expr: "{{per_hour {{jobs fn=rate by=result}}}}"
-            legend: "{{cicd_pipeline_task_run_result}}"
+          - expr: "{{jobs job=agent by=result result!= window=1d}}"
+            legend: "{{cicd.pipeline.task.run.result}}"
       - title: Errors by job
         viz: bargauge
         unit: short
@@ -300,7 +288,7 @@ dashboards:
         question: Which job of this workflow (agent, detection, safe_outputs, ...) produces the errors?
         targets:
           - expr: "{{series jobErrors by=job}}"
-            legend: "{{gh_aw_job_name}}"
+            legend: "{{gh-aw.job.name}}"
       - title: Agent failures by error type
         viz: bargauge
         unit: short
@@ -310,7 +298,7 @@ dashboards:
         question: Which error types are behind failed agent invocations? Only invocations with a non-empty error_type are counted.
         targets:
           - expr: "{{series agentDuration _count error_type!= by=error_type}}"
-            legend: "{{error_type}}"
+            legend: "{{error.type}}"
       - title: Agent failure ratio by model
         viz: bargauge
         unit: percentunit
@@ -322,7 +310,7 @@ dashboards:
         question: Which models see the most failed agent invocations?
         targets:
           - expr: "{{ratio {{series agentDuration _count error_type!= by=model}} {{series agentDuration _count by=model}}}}"
-            legend: "{{gen_ai_request_model}}"
+            legend: "{{gen_ai.request.model}}"
       - title: Tool calls per hour by status
         viz: timeseries
         unit: short
@@ -332,7 +320,7 @@ dashboards:
         question: "How many tool calls succeed (\"ok\") vs fail (\"error\")? Job-level aggregate: tool name is not a metric attribute."
         targets:
           - expr: "{{per_hour {{tool_calls fn=rate by=tool_status}}}}"
-            legend: "{{gh_aw_tool_status}}"
+            legend: "{{gh-aw.tool_status}}"
       - title: Agent duration p50 / p95
         viz: timeseries
         unit: s
@@ -370,7 +358,7 @@ dashboards:
         question: Which models consume the tokens (input + output + cache writes)?
         targets:
           - expr: "{{total_tokens by=model}}"
-            legend: "{{gen_ai_request_model}}"
+            legend: "{{gen_ai.request.model}}"
       - title: Safe-output items by type
         viz: timeseries
         unit: short
@@ -379,8 +367,8 @@ dashboards:
         h: 8
         question: What kinds of output does this workflow produce?
         targets:
-          - expr: "{{per_hour {{outputs fn=rate by=output_type}}}}"
-            legend: "{{gh_aw_safe_output_type}}"
+          - expr: "{{outputs window=1d by=output_type}}"
+            legend: "{{gh-aw.safe_output.type}}"
       - title: Estimated cost per hour
         viz: timeseries
         unit: currencyUSD
